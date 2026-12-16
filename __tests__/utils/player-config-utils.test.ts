@@ -63,6 +63,21 @@ test("mergePlayerConfigs", () => {
 
   merged = mergePlayerConfigs({ excludedCities: ["修格里城"] });
   expect(merged.excludedCities).toEqual(["修格里城"]);
+
+  merged = mergePlayerConfigs({ prestige: { 武林源: 5 } });
+  expect(merged.prestige.武林源).toBe(5);
+
+  merged = mergePlayerConfigs({ wulinBonus: { categoryBuyMorePercent: { 嗜好品: 50 } } });
+  expect(merged.wulinBonus.categoryBuyMorePercent.嗜好品).toBe(50);
+  expect(merged.wulinBonus.categoryBuyMorePercent.布料).toBe(0);
+
+  merged = mergePlayerConfigs({ wulinBonus: { productionLines: { 明前龙井: { enabled: false, baseBuyLot: 20 } } } });
+  expect(merged.wulinBonus.productionLines.明前龙井.enabled).toBe(false);
+  expect(merged.wulinBonus.productionLines.明前龙井.baseBuyLot).toBe(20);
+  expect(merged.wulinBonus.productionLines.龙井茶).toEqual({ enabled: true, baseBuyLot: 10 });
+
+  merged = mergePlayerConfigs({ wulinBonus: { taxReductionTaskLevel: 10 } });
+  expect(merged.wulinBonus.taxReductionTaskLevel).toBe(10);
 });
 
 const validConfig1 = {
@@ -134,6 +149,19 @@ const validConfig1 = {
     防弹背心: 10,
   },
   excludedCities: [],
+  wulinBonus: {
+    categoryBuyMorePercent: {
+      嗜好品: 20,
+      布料: 10,
+      食品: 30,
+      工艺品: 40,
+    },
+    productionLines: {
+      明前龙井: { enabled: false, baseBuyLot: 10 },
+      龙井茶: { enabled: true, baseBuyLot: 20 },
+    },
+    taxReductionTaskLevel: 5,
+  },
 };
 
 const invalidConfigs = [
@@ -470,5 +498,99 @@ const invalidConfigs = [
   },
   {
     excludedCities: ["修格里城", "修格里城"],
+  },
+  {
+    wulinBonus: "invalid",
+  },
+  {
+    wulinBonus: {
+      unknown: true,
+    },
+  },
+  {
+    wulinBonus: {
+      categoryBuyMorePercent: {
+        嗜好品: 5,
+      },
+    },
+  },
+  {
+    wulinBonus: {
+      categoryBuyMorePercent: {
+        嗜好品: 210,
+      },
+    },
+  },
+  {
+    wulinBonus: {
+      categoryBuyMorePercent: {
+        不存在: 10,
+      },
+    },
+  },
+  {
+    wulinBonus: {
+      productionLines: "invalid",
+    },
+  },
+  {
+    wulinBonus: {
+      productionLines: {
+        不存在商品: { enabled: true, baseBuyLot: 5 },
+      },
+    },
+  },
+  {
+    wulinBonus: {
+      productionLines: {
+        明前龙井: { enabled: "true" },
+      },
+    },
+  },
+  {
+    wulinBonus: {
+      productionLines: {
+        明前龙井: { baseBuyLot: -1 },
+      },
+    },
+  },
+  {
+    wulinBonus: {
+      productionLines: {
+        明前龙井: { baseBuyLot: 101 },
+      },
+    },
+  },
+  {
+    wulinBonus: {
+      productionLines: {
+        明前龙井: { unknown: 1 },
+      },
+    },
+  },
+  {
+    wulinBonus: {
+      productionLineEnabled: true,
+    },
+  },
+  {
+    wulinBonus: {
+      taxReductionTaskLevel: -1,
+    },
+  },
+  {
+    wulinBonus: {
+      taxReductionTaskLevel: 21,
+    },
+  },
+  {
+    wulinBonus: {
+      taxReductionTaskLevel: 1.5,
+    },
+  },
+  {
+    wulinBonus: {
+      taxReductionTaskLevel: "3",
+    },
   },
 ];

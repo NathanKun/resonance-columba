@@ -92,6 +92,7 @@ export default function DetailedSimulationTab(props: DetailedSimulationTabProps)
                           <TableCell>产品</TableCell>
                           <TableCell align="right">买价</TableCell>
                           <TableCell align="right">卖价</TableCell>
+                          <TableCell align="right">单位利润</TableCell>
                           <TableCell align="right">单票舱位</TableCell>
                           <TableCell align="right">单票利润</TableCell>
                           <TableCell align="right">单票累计利润</TableCell>
@@ -113,6 +114,7 @@ export default function DetailedSimulationTab(props: DetailedSimulationTabProps)
                             <TableCell scope="row">{row.product}</TableCell>
                             <TableCell align="right">{row.buyPrice}</TableCell>
                             <TableCell align="right">{row.sellPrice}</TableCell>
+                            <TableCell align="right">{Math.round(row.lotProfit / row.buyLot)}</TableCell>
                             <TableCell align="right">{row.buyLot}</TableCell>
                             <TableCell align="right">{row.lotProfit}</TableCell>
                             <TableCell align="right">{row.accumulatedProfit}</TableCell>

@@ -1,4 +1,5 @@
 import { CityName } from "@/data/Cities";
+import { WulinProductCategory, WulinProductionLineProduct } from "@/data/Wulin";
 
 export interface PlayerConfig {
   maxLot: number;
@@ -11,6 +12,7 @@ export interface PlayerConfig {
   productUnlockStatus: PlayerConfigProductUnlockStatus;
   events: PlayerConfigEvents;
   excludedCities: CityName[];
+  wulinBonus: PlayerConfigWulinBonus;
   allExchangesBuyMorePercent: number;
   productsBuyMorePercent: PlayerConfigProductBuyMorePercent;
   nanoid?: string;
@@ -59,4 +61,15 @@ export interface PlayerConfigProductUnlockStatus {
 
 export interface PlayerConfigProductBuyMorePercent {
   [pdtName: string]: number; // percentage, 0-100, each investment level adds 5
+}
+
+export interface PlayerConfigWulinBonus {
+  categoryBuyMorePercent: Record<WulinProductCategory, number>;
+  productionLines: Record<WulinProductionLineProduct, PlayerConfigWulinProductionLine>;
+  taxReductionTaskLevel: number;
+}
+
+export interface PlayerConfigWulinProductionLine {
+  enabled: boolean;
+  baseBuyLot: number;
 }

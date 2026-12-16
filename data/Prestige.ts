@@ -1,6 +1,27 @@
+import { CityName } from "@/data/Cities";
+import { PlayerConfigPrestige } from "@/interfaces/player-config";
 import { PrestigeConfig } from "@/interfaces/prestige";
 
+export const FIXED_CITY_PRESTIGE: Partial<Record<CityName, number>> = {
+  武林源: 0,
+};
+
+export const applyFixedCityPrestige = (prestige: PlayerConfigPrestige): PlayerConfigPrestige =>
+  ({
+    ...prestige,
+    ...FIXED_CITY_PRESTIGE,
+  }) as PlayerConfigPrestige;
+
 export const PRESTIGES: PrestigeConfig[] = [
+  {
+    level: 0,
+    generalTax: 0.1,
+    specialTax: {
+      七号自由港: 0.07,
+      阿妮塔能源研究所: 0.07,
+    },
+    extraBuy: 0,
+  },
   {
     level: 1,
     generalTax: 0.1,

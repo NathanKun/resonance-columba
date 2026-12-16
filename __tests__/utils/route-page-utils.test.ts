@@ -1,7 +1,7 @@
 import { CITIES, CityName } from "@/data/Cities";
 import { PRODUCTS } from "@/data/Products";
 import { INITIAL_PLAYER_CONFIG } from "@/utils/player-config-utils";
-import { calculateBuyLot, calculateExchanges } from "@/utils/route-page-utils";
+import { calculateBuyLot, calculateExchanges, getWulinBuyLotPreview } from "@/utils/route-page-utils";
 import { expect, test, vi } from "vitest";
 
 test("calculateBuyLot applies the total buy-more percent and rounds to nearest integer", () => {
@@ -78,6 +78,139 @@ test("calculateExchanges excludes configured cities", () => {
     0
   );
   expect(calculateExchanges({ ...baseConfig, excludedCities: [toCity] }, [fromCity], [toCity], prices)).toHaveLength(0);
+
+  warnSpy.mockRestore();
+});
+
+test("calculateExchanges always uses prestige level 0 for 武林源", () => {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fromCity: CityName = "武林源";
+  const product = PRODUCTS.find(
+    (pdt) =>
+      pdt.type !== "Craft" &&
+      (pdt.buyLot?.[fromCity] ?? 0) > 0 &&
+      (pdt.buyPrices[fromCity] ?? 0) > 0 &&
+      CITIES.some((city) => city !== fromCity && !pdt.buyPrices[city])
+  )!;
+  const toCity = CITIES.find((city) => city !== fromCity && !product.buyPrices[city])!;
+  const prices: any = {
+    [product.name]: {
+      buy: { [fromCity]: { price: 100 } },
+      sell: { [toCity]: { price: 300 } },
+    },
+  };
+
+  const withPrestige = (prestigeLevel: number) => ({
+    ...INITIAL_PLAYER_CONFIG,
+    prestige: { ...INITIAL_PLAYER_CONFIG.prestige, [fromCity]: prestigeLevel },
+  });
+
+  const low = calculateExchanges(withPrestige(0), [fromCity], [toCity], prices);
+  const high = calculateExchanges(withPrestige(20), [fromCity], [toCity], prices);
+
+  expect(low).toHaveLength(1);
+  expect(high).toEqual(low);
+
+  warnSpy.mockRestore();
+});
+
+test("wulin category buy more and production line affect buy lot", () => {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fromCity: CityName = "武林源";
+  const product = PRODUCTS.find((pdt) => pdt.name === "明前龙井")!;
+  const toCity = CITIES.find((city) => city !== fromCity && !product.buyPrices[city])!;
+  const prices: any = {
+    [product.name]: {
+      buy: { [fromCity]: { price: 100 } },
+      sell: { [toCity]: { price: 300 } },
+    },
+  };
+
+  const baseConfig = { ...INITIAL_PLAYER_CONFIG };
+  const defaultBaseBuyLot = baseConfig.wulinBonus.productionLines.明前龙井.baseBuyLot;
+
+  const findBuyLot = (config: typeof baseConfig) => {
+    const exchange = calculateExchanges(config, [fromCity], [toCity], prices).find(
+      (item) => item.product === product.name,
+    );
+    return exchange?.buyLot;
+  };
+
+  expect(defaultBaseBuyLot).toBe(3);
+
+  // production line enabled by default: directly sets base buy lot before percentages
+  expect(findBuyLot(baseConfig)).toBe(calculateBuyLot(defaultBaseBuyLot, 0));
+  expect(getWulinBuyLotPreview(baseConfig, product.name)).toBe(calculateBuyLot(defaultBaseBuyLot, 0));
+
+  // category buy more percent
+  const categoryConfig = {
+    ...baseConfig,
+    wulinBonus: {
+      ...baseConfig.wulinBonus,
+      categoryBuyMorePercent: { ...baseConfig.wulinBonus.categoryBuyMorePercent, 嗜好品: 100 },
+    },
+  };
+  expect(findBuyLot(categoryConfig)).toBe(calculateBuyLot(defaultBaseBuyLot, 100));
+  expect(getWulinBuyLotPreview(categoryConfig, product.name)).toBe(calculateBuyLot(defaultBaseBuyLot, 100));
+
+  // base buy lot is overridden before percentage calculation
+  const baseBuyLotConfig = {
+    ...categoryConfig,
+    wulinBonus: {
+      ...categoryConfig.wulinBonus,
+      productionLines: {
+        ...categoryConfig.wulinBonus.productionLines,
+        明前龙井: { ...categoryConfig.wulinBonus.productionLines.明前龙井, baseBuyLot: 8 },
+      },
+    },
+  };
+  expect(findBuyLot(baseBuyLotConfig)).toBe(calculateBuyLot(8, 100));
+  expect(getWulinBuyLotPreview(baseBuyLotConfig, product.name)).toBe(calculateBuyLot(8, 100));
+
+  // production line disabled => not purchasable
+  const disabledConfig = {
+    ...baseConfig,
+    wulinBonus: {
+      ...baseConfig.wulinBonus,
+      productionLines: {
+        ...baseConfig.wulinBonus.productionLines,
+        明前龙井: { ...baseConfig.wulinBonus.productionLines.明前龙井, enabled: false },
+      },
+    },
+  };
+  expect(findBuyLot(disabledConfig)).toBeUndefined();
+  expect(getWulinBuyLotPreview(disabledConfig, product.name)).toBe(0);
+
+  warnSpy.mockRestore();
+});
+
+test("wulin tax reduction task reduces tax at 武林源", () => {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fromCity: CityName = "武林源";
+  const product = PRODUCTS.find((pdt) => pdt.name === "明前龙井")!;
+  const toCity = CITIES.find((city) => city !== fromCity && !product.buyPrices[city])!;
+  const prices: any = {
+    [product.name]: {
+      buy: { [fromCity]: { price: 100 } },
+      sell: { [toCity]: { price: 300 } },
+    },
+  };
+
+  const baseConfig = { ...INITIAL_PLAYER_CONFIG };
+  const withTaxReductionLevel = (level: number) => ({
+    ...baseConfig,
+    wulinBonus: { ...baseConfig.wulinBonus, taxReductionTaskLevel: level },
+  });
+
+  const findSingleProfit = (config: typeof baseConfig) =>
+    calculateExchanges(config, [fromCity], [toCity], prices).find((item) => item.product === product.name)!
+      .singleProfit;
+
+  const baseProfit = findSingleProfit(baseConfig);
+  const reducedProfit = findSingleProfit(withTaxReductionLevel(10));
+
+  // level 10 => 10 * 0.5% = 5% less buy tax on buy price 100 => +5 profit
+  expect(reducedProfit - baseProfit).toBe(5);
 
   warnSpy.mockRestore();
 });

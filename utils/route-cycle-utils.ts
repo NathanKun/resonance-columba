@@ -1,6 +1,7 @@
 import { CITIES, CITY_BELONGS_TO, CityName } from "@/data/Cities";
 import { findFatigue } from "@/data/Fatigue";
-import { PRESTIGES } from "@/data/Prestige";
+import { applyFixedCityPrestige, PRESTIGES } from "@/data/Prestige";
+import { WULIN_CITY } from "@/data/Wulin";
 import { PRODUCTS } from "@/data/Products";
 import { GetPricesProducts } from "@/interfaces/get-prices";
 import {
@@ -8,6 +9,7 @@ import {
   PlayerConfigPrestige,
   PlayerConfigProductBuyMorePercent,
   PlayerConfigRoles,
+  PlayerConfigWulinBonus,
 } from "@/interfaces/player-config";
 import { Product } from "@/interfaces/product";
 import {
@@ -15,6 +17,8 @@ import {
   getGameEventBuyMorePercent,
   getGameEventTaxVariation,
   getResonanceSkillBuyMorePercent,
+  getWulinBuyLotModifier,
+  getWulinTaxReduction,
 } from "./route-page-utils";
 
 export const calculateRouteCycle = (
@@ -25,6 +29,7 @@ export const calculateRouteCycle = (
   allExchangesBuyMorePercent: number,
   productsBuyMorePercent: PlayerConfigProductBuyMorePercent,
   playerConfigEvents: PlayerConfigEvents,
+  wulinBonus?: PlayerConfigWulinBonus,
 ) => {
   const start = performance.now();
 
@@ -57,12 +62,15 @@ export const calculateRouteCycle = (
     };
   } = {}; // 从i城市买入到j城市卖出的商品列表和数量
 
+  const effectivePrestige = applyFixedCityPrestige(playerConfigPrestige);
+  const wulinTaxReduction = getWulinTaxReduction(wulinBonus);
+
   for (const fromCity of CITIES) {
     const fromCityMaster = CITY_BELONGS_TO[fromCity] ?? fromCity;
-    const buyPrestige = PRESTIGES.find((prestige) => prestige.level === playerConfigPrestige[fromCityMaster]);
+    const buyPrestige = PRESTIGES.find((prestige) => prestige.level === effectivePrestige[fromCityMaster]);
     if (!buyPrestige) {
       console.warn(
-        `Prestige configurtation not found for ${fromCityMaster} level ${playerConfigPrestige[fromCityMaster]}`,
+        `Prestige configurtation not found for ${fromCityMaster} level ${effectivePrestige[fromCityMaster]}`,
       );
       continue;
     }
@@ -76,16 +84,21 @@ export const calculateRouteCycle = (
       let profits: [Product, number][] = [];
       for (const product of PRODUCTS) {
         const toCityMaster = CITY_BELONGS_TO[toCity] ?? toCity;
-        const sellPrestige = PRESTIGES.find((prestige) => prestige.level === playerConfigPrestige[toCityMaster]);
+        const sellPrestige = PRESTIGES.find((prestige) => prestige.level === effectivePrestige[toCityMaster]);
         if (!sellPrestige) {
           console.warn(
-            `Prestige configurtation not found for ${toCityMaster} level ${playerConfigPrestige[toCityMaster]}`,
+            `Prestige configurtation not found for ${toCityMaster} level ${effectivePrestige[toCityMaster]}`,
           );
           continue;
         }
 
         const pdtName = product.name;
-        if (product.buyLot?.[fromCity] ?? 0 > 0) {
+        const wulinModifier = getWulinBuyLotModifier(wulinBonus, pdtName, fromCity);
+        if (wulinModifier.productionLineDisabled || wulinModifier.baseBuyLot === 0) {
+          continue;
+        }
+
+        if (wulinModifier.baseBuyLot !== null || (product.buyLot?.[fromCity] ?? 0) > 0) {
           const buyPrice = prices[pdtName]?.buy[fromCity]?.price ?? 0;
           if (buyPrice <= 0) {
             continue;
@@ -105,8 +118,16 @@ export const calculateRouteCycle = (
           // sum all buy tax variation
           buyTax += eventTaxVariation;
 
+          if (fromCityMaster === WULIN_CITY) {
+            buyTax = Math.max(0, buyTax - wulinTaxReduction);
+          }
+
           // get prestiged sell tax to profit
-          const sellTaxRate = sellPrestige.specialTax[toCityMaster] ?? sellPrestige.generalTax;
+          let sellTaxRate = sellPrestige.specialTax[toCityMaster] ?? sellPrestige.generalTax;
+
+          if (toCityMaster === WULIN_CITY) {
+            sellTaxRate = Math.max(0, sellTaxRate - wulinTaxReduction);
+          }
 
           let s_profit = sellPrice - buyPrice;
           s_profit -= s_profit * sellTaxRate; // Tax when selling
@@ -137,17 +158,22 @@ export const calculateRouteCycle = (
             // get product investment buy more percent
             const productBuyMorePercent = productsBuyMorePercent?.[product.name] ?? 0;
 
+            // get wulin bonus buy more percent
+            const wulinModifier = getWulinBuyLotModifier(wulinBonus, product.name, fromCity);
+
             // sum all buy more percent
             const totalBuyMorePercent =
               resonanceSkillBuyMorePercent +
               prestigeBuyMorePercent +
               eventBuyMorePercent +
               allExchangesBuyMorePercent +
-              productBuyMorePercent;
+              productBuyMorePercent +
+              wulinModifier.categoryBuyMorePercent;
 
+            const baseBuyLot = wulinModifier.baseBuyLot ?? product.buyLot![fromCity]!;
             const buyLot = Math.min(
               cap,
-              Math.round((product.buyLot![fromCity]! * (restock + 1) * (100 + totalBuyMorePercent)) / 100),
+              Math.round((baseBuyLot * (restock + 1) * (100 + totalBuyMorePercent)) / 100),
             );
 
             profit += pdtProfit * buyLot;

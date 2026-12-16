@@ -3,6 +3,7 @@
 import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineRounded";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
+import NewReleasesOutlinedIcon from "@mui/icons-material/NewReleasesOutlined";
 import PrecisionManufacturingIcon from "@mui/icons-material/PrecisionManufacturing";
 import RouteOutlinedIcon from "@mui/icons-material/RouteOutlined";
 import TableViewIcon from "@mui/icons-material/TableView";
@@ -73,6 +74,11 @@ export default function HeaderAppBar() {
                   制造
                 </Button>
               </Link>
+              <Link prefetch={false} href="/changelog" className="ml-2">
+                <Button variant="text" className=" px-0" startIcon={<NewReleasesOutlinedIcon />}>
+                  更新
+                </Button>
+              </Link>
               <Link prefetch={false} href="/discussion" className="ml-2">
                 <Button variant="text" className=" px-0" startIcon={<ChatBubbleOutlineRoundedIcon />}>
                   讨论
@@ -136,6 +142,13 @@ export default function HeaderAppBar() {
                   <Link prefetch={false} href="/formula" className="mx-auto">
                     <Button variant="text" className="" startIcon={<PrecisionManufacturingIcon />}>
                       制造
+                    </Button>
+                  </Link>
+                </MenuItem>
+                <MenuItem onClick={handleCloseNavMenu}>
+                  <Link prefetch={false} href="/changelog" className="mx-auto">
+                    <Button variant="text" className="" startIcon={<NewReleasesOutlinedIcon />}>
+                      更新
                     </Button>
                   </Link>
                 </MenuItem>

@@ -6,29 +6,26 @@ import { calculateGeneralProfitIndex } from "@/utils/route-page-utils";
 import RouteOutlinedIcon from "@mui/icons-material/RouteOutlined";
 import { Box, Typography } from "@mui/material";
 import Paper from "@mui/material/Paper";
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
+import useDebouncedMemo from "@/hooks/useDebouncedMemo";
 import NumberInput from "../number-input";
 
+export interface RouteCycleInputs {
+  maxBargainCount: number;
+  maxRaiseCount: number;
+  maxRestockCount: number;
+}
+
 interface RouteCycleTabProps {
+  active: boolean;
   playerConfig: PlayerConfig;
   prices: GetPricesProducts;
+  routeCycleInputs: RouteCycleInputs;
+  setRouteCycleInputs: React.Dispatch<React.SetStateAction<RouteCycleInputs>>;
 }
 
 export default function RouteCycleTab(props: RouteCycleTabProps) {
-  const { playerConfig, prices } = props;
-
-  /* states */
-  // route cycle inputs
-  const [maxBargainCount, setMaxBargainCount] = useState(3);
-  const [maxRaiseCount, setMaxRaiseCount] = useState(3);
-  const [maxRestockCount, setMaxRestockCount] = useState(3);
-  const routeCycleInputs = useMemo(() => {
-    return {
-      maxBargainCount,
-      maxRaiseCount,
-      maxRestockCount,
-    };
-  }, [maxBargainCount, maxRaiseCount, maxRestockCount]);
+  const { active, playerConfig, prices, routeCycleInputs, setRouteCycleInputs } = props;
 
   /* calculation */
   const bargainSummery = useMemo(
@@ -36,38 +33,49 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
     [playerConfig.roles, playerConfig.tradeLevel],
   );
 
-  const routeCycleV2 = useMemo(() => {
-    try {
-      return calculateRouteCycleV2(
-        prices,
-        playerConfig.maxLot,
-        playerConfig.roles,
-        playerConfig.prestige,
-        playerConfig.productUnlockStatus,
-        playerConfig.allExchangesBuyMorePercent,
-        playerConfig.productsBuyMorePercent,
-        playerConfig.events,
-        bargainSummery,
-        routeCycleInputs,
-        playerConfig.excludedCities,
-      );
-    } catch (e) {
-      console.error(e);
-      return null;
-    }
-  }, [
-    prices,
-    playerConfig.maxLot,
-    playerConfig.roles,
-    playerConfig.prestige,
-    playerConfig.productUnlockStatus,
-    playerConfig.allExchangesBuyMorePercent,
-    playerConfig.productsBuyMorePercent,
-    playerConfig.events,
-    playerConfig.excludedCities,
-    bargainSummery,
-    routeCycleInputs,
-  ]);
+  const routeCycleV2 = useDebouncedMemo(
+    () => {
+      if (!active) {
+        return null;
+      }
+
+      try {
+        return calculateRouteCycleV2(
+          prices,
+          playerConfig.maxLot,
+          playerConfig.roles,
+          playerConfig.prestige,
+          playerConfig.productUnlockStatus,
+          playerConfig.allExchangesBuyMorePercent,
+          playerConfig.productsBuyMorePercent,
+          playerConfig.events,
+          bargainSummery,
+          routeCycleInputs,
+          playerConfig.excludedCities,
+          playerConfig.wulinBonus,
+        );
+      } catch (e) {
+        console.error(e);
+        return null;
+      }
+    },
+    [
+      active,
+      prices,
+      playerConfig.maxLot,
+      playerConfig.roles,
+      playerConfig.prestige,
+      playerConfig.productUnlockStatus,
+      playerConfig.allExchangesBuyMorePercent,
+      playerConfig.productsBuyMorePercent,
+      playerConfig.events,
+      playerConfig.excludedCities,
+      playerConfig.wulinBonus,
+      bargainSummery,
+      routeCycleInputs,
+    ],
+    200,
+  );
 
   const v2Stats = useMemo(() => {
     if (!routeCycleV2 || !routeCycleV2.length) {
@@ -129,8 +137,8 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           step={1}
           defaultValue={0}
           type="integer"
-          value={maxBargainCount}
-          setValue={setMaxBargainCount}
+          value={routeCycleInputs.maxBargainCount}
+          setValue={(newValue) => setRouteCycleInputs((prev) => ({ ...prev, maxBargainCount: newValue }))}
         />
         <NumberInput
           className=""
@@ -140,8 +148,8 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           step={1}
           defaultValue={0}
           type="integer"
-          value={maxRaiseCount}
-          setValue={setMaxRaiseCount}
+          value={routeCycleInputs.maxRaiseCount}
+          setValue={(newValue) => setRouteCycleInputs((prev) => ({ ...prev, maxRaiseCount: newValue }))}
         />
         <NumberInput
           className=""
@@ -151,8 +159,8 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           step={1}
           defaultValue={0}
           type="integer"
-          value={maxRestockCount}
-          setValue={setMaxRestockCount}
+          value={routeCycleInputs.maxRestockCount}
+          setValue={(newValue) => setRouteCycleInputs((prev) => ({ ...prev, maxRestockCount: newValue }))}
         />
 
         {routeCycleV2 && routeCycleV2.length > 1 && v2Stats && (

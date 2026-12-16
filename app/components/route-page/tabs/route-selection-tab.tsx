@@ -13,13 +13,14 @@ import TableRow from "@mui/material/TableRow";
 import { useEffect, useMemo, useState } from "react";
 
 export interface RouteSelectionTabProps {
+  active: boolean;
   playerConfig: PlayerConfig;
   cityGroupedExchangesAllTargetCities: CityGroupedExchanges;
 }
 
 export default function RouteSelectionTab(props: RouteSelectionTabProps) {
   /* props */
-  const { playerConfig, cityGroupedExchangesAllTargetCities } = props;
+  const { active, playerConfig, cityGroupedExchangesAllTargetCities } = props;
 
   /* states */
   const [selectedCityForReco, setSelectedCityForReco] = useState<CityName>("any");
@@ -37,8 +38,11 @@ export default function RouteSelectionTab(props: RouteSelectionTabProps) {
   }, [excludedCities, selectedCityForReco]);
 
   /* calculation */
-  const detailedRecommendations = useMemo(() => {
-    const results = [];
+  const detailedRecommendations: ReturnType<typeof getBestRoutesByNumberOfBuyingProductTypes>[] = useMemo(() => {
+    const results: ReturnType<typeof getBestRoutesByNumberOfBuyingProductTypes>[] = [];
+    if (!active) {
+      return results;
+    }
     for (let i = 1; i <= 7; i++) {
       results.push(
         getBestRoutesByNumberOfBuyingProductTypes(
@@ -50,7 +54,7 @@ export default function RouteSelectionTab(props: RouteSelectionTabProps) {
       );
     }
     return results;
-  }, [cityGroupedExchangesAllTargetCities, playerConfig, selectedCityForReco]);
+  }, [active, cityGroupedExchangesAllTargetCities, playerConfig, selectedCityForReco]);
 
   return (
     <>

@@ -1,6 +1,7 @@
 import { CITIES, CITY_BELONGS_TO, CityName } from "@/data/Cities";
 import { findFatigue } from "@/data/Fatigue";
-import { PRESTIGES } from "@/data/Prestige";
+import { applyFixedCityPrestige, PRESTIGES } from "@/data/Prestige";
+import { WULIN_CITY } from "@/data/Wulin";
 import { PRODUCTS } from "@/data/Products";
 import { GetPricesProducts } from "@/interfaces/get-prices";
 import {
@@ -9,6 +10,7 @@ import {
   PlayerConfigProductBuyMorePercent,
   PlayerConfigProductUnlockStatus,
   PlayerConfigRoles,
+  PlayerConfigWulinBonus,
 } from "@/interfaces/player-config";
 import { Product } from "@/interfaces/product";
 import { BargainSummary, simulateBargain } from "./bargain-utils";
@@ -20,6 +22,8 @@ import {
   getGameEventTaxVariation,
   getResonanceSkillBuyMorePercent,
   getResonanceSkillTaxCutPercent,
+  getWulinBuyLotModifier,
+  getWulinTaxReduction,
 } from "./route-page-utils";
 
 interface Buy {
@@ -89,20 +93,23 @@ export const calculateRouteCycleV2 = (
   bargainSummery: BargainSummary,
   routeCycleInputs: RouteCycleInputs,
   excludedCities: CityName[] = [],
+  wulinBonus?: PlayerConfigWulinBonus,
 ) => {
   const start = performance.now();
 
   const { maxBargainCount, maxRaiseCount, maxRestockCount } = routeCycleInputs;
 
   const availableCities = CITIES.filter((city) => !excludedCities.includes(city));
+  const effectivePrestige = applyFixedCityPrestige(prestige);
+  const wulinTaxReduction = getWulinTaxReduction(wulinBonus);
 
   const graph: Graph = {};
 
   for (const fromCity of availableCities) {
     const fromCityMaster = CITY_BELONGS_TO[fromCity] ?? fromCity;
-    const buyPrestige = PRESTIGES.find((p) => p.level === prestige[fromCityMaster]);
+    const buyPrestige = PRESTIGES.find((p) => p.level === effectivePrestige[fromCityMaster]);
     if (!buyPrestige) {
-      console.warn(`Prestige configurtation not found for ${fromCityMaster} level ${prestige[fromCityMaster]}`);
+      console.warn(`Prestige configurtation not found for ${fromCityMaster} level ${effectivePrestige[fromCityMaster]}`);
       continue;
     }
 
@@ -120,18 +127,18 @@ export const calculateRouteCycleV2 = (
       }
 
       const toCityMaster = CITY_BELONGS_TO[toCity] ?? toCity;
-      const sellPrestige = PRESTIGES.find((p) => p.level === prestige[toCityMaster]);
+      const sellPrestige = PRESTIGES.find((p) => p.level === effectivePrestige[toCityMaster]);
       if (!sellPrestige) {
-        console.warn(`Prestige configurtation not found for ${toCityMaster} level ${prestige[toCityMaster]}`);
+        console.warn(`Prestige configurtation not found for ${toCityMaster} level ${effectivePrestige[toCityMaster]}`);
         continue;
       }
 
       // calculate bargain expected rate & fatigue
       const bargainResults = [...Array(maxBargainCount + 1).keys()].map((bargainCount) =>
-        simulateBargain(prestige, bargainSummery, fromCity, "bargain", bargainCount),
+        simulateBargain(effectivePrestige, bargainSummery, fromCity, "bargain", bargainCount),
       );
       const raiseResults = [...Array(maxRaiseCount + 1).keys()].map((raiseCount) =>
-        simulateBargain(prestige, bargainSummery, toCity, "raise", raiseCount),
+        simulateBargain(effectivePrestige, bargainSummery, toCity, "raise", raiseCount),
       );
 
       // get profit for each product
@@ -140,7 +147,12 @@ export const calculateRouteCycleV2 = (
       } = {};
       for (const product of availableProducts) {
         const pdtName = product.name;
-        if (product.buyLot?.[fromCity] ?? 0 > 0) {
+        const wulinModifier = getWulinBuyLotModifier(wulinBonus, pdtName, fromCity);
+        if (wulinModifier.productionLineDisabled || wulinModifier.baseBuyLot === 0) {
+          continue;
+        }
+
+        if (wulinModifier.baseBuyLot !== null || (product.buyLot?.[fromCity] ?? 0) > 0) {
           const buyPrice = prices[pdtName]?.buy?.[fromCity]?.price ?? 0;
           if (buyPrice <= 0) {
             continue;
@@ -165,11 +177,19 @@ export const calculateRouteCycleV2 = (
               // sum all buy tax variation
               buyTaxRate += eventTaxVariation + resonanceSkillTaxCutPercent;
 
+              if (fromCityMaster === WULIN_CITY) {
+                buyTaxRate = Math.max(0, buyTaxRate - wulinTaxReduction);
+              }
+
               // get prestiged sell tax to profit
               let sellTaxRate = sellPrestige.specialTax[toCityMaster] ?? sellPrestige.generalTax;
 
               // sum all sell tax variation
               sellTaxRate += resonanceSkillTaxCutPercent;
+
+              if (toCityMaster === WULIN_CITY) {
+                sellTaxRate = Math.max(0, sellTaxRate - wulinTaxReduction);
+              }
 
               // calculate bargain rate
               let bargainRate = bargainResults[bargainCount].expectedRate;
@@ -245,18 +265,20 @@ export const calculateRouteCycleV2 = (
           // get product investment buy more percent
           const productBuyMorePercent = productsBuyMorePercent?.[product.name] ?? 0;
 
+          // get wulin bonus buy more percent
+          const wulinModifier = getWulinBuyLotModifier(wulinBonus, product.name, fromCity);
+
           // sum all buy more percent
           const totalBuyMorePercent =
             resonanceSkillBuyMorePercent +
             prestigeBuyMorePercent +
             eventBuyMorePercent +
             allExchangesBuyMorePercent +
-            productBuyMorePercent;
+            productBuyMorePercent +
+            wulinModifier.categoryBuyMorePercent;
 
-          const buyLot = Math.min(
-            cap,
-            calculateBuyLot(product.buyLot![fromCity]!, totalBuyMorePercent) * (restock + 1),
-          );
+          const baseBuyLot = wulinModifier.baseBuyLot ?? product.buyLot![fromCity]!;
+          const buyLot = Math.min(cap, calculateBuyLot(baseBuyLot, totalBuyMorePercent) * (restock + 1));
 
           profit += pdtProfit * buyLot;
           cap -= buyLot;

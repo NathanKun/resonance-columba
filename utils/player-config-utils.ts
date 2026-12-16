@@ -2,6 +2,18 @@ import { CITIES, CITY_WITH_PRESTIGE } from "@/data/Cities";
 import { EVENTS } from "@/data/Event";
 import { PRODUCTS } from "@/data/Products";
 import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
+import {
+  WULIN_CATEGORY_BUY_MORE_MAX,
+  WULIN_CATEGORY_BUY_MORE_STEP,
+  WULIN_PRODUCTION_LINE_BASE_MAX,
+  WULIN_PRODUCTION_LINE_BASE_MIN,
+  WULIN_PRODUCTION_LINE_DEFAULT_BASE_BUY_LOTS,
+  WULIN_PRODUCTION_LINE_PRODUCTS,
+  WULIN_PRODUCT_CATEGORIES,
+  WULIN_TAX_REDUCTION_TASK_LEVEL_MAX,
+  WULIN_TAX_REDUCTION_TASK_LEVEL_MIN,
+  WulinProductCategory,
+} from "@/data/Wulin";
 import { PlayerConfig } from "@/interfaces/player-config";
 
 export const isValidPlayerConfig = (config: any) => {
@@ -32,6 +44,7 @@ export const isValidPlayerConfig = (config: any) => {
           "productUnlockStatus",
           "events",
           "excludedCities",
+          "wulinBonus",
           "allExchangesBuyMorePercent",
           "productsBuyMorePercent",
         ].includes(key),
@@ -236,6 +249,106 @@ export const isValidPlayerConfig = (config: any) => {
     }
   }
 
+  if (config.wulinBonus) {
+    if (!isWulinBonusConfig(config.wulinBonus)) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
+const isWulinBonusConfig = (wulinBonus: any) => {
+  if (wulinBonus === null || typeof wulinBonus !== "object" || Array.isArray(wulinBonus)) {
+    return false;
+  }
+
+  if (
+    Object.keys(wulinBonus).filter(
+      (key) => !["categoryBuyMorePercent", "productionLines", "taxReductionTaskLevel"].includes(key),
+    ).length > 0
+  ) {
+    return false;
+  }
+
+  if (wulinBonus.categoryBuyMorePercent !== undefined) {
+    const categoryBuyMorePercent = wulinBonus.categoryBuyMorePercent;
+    if (
+      categoryBuyMorePercent === null ||
+      typeof categoryBuyMorePercent !== "object" ||
+      Array.isArray(categoryBuyMorePercent)
+    ) {
+      return false;
+    }
+
+    for (const [category, percent] of Object.entries(categoryBuyMorePercent)) {
+      if (!WULIN_PRODUCT_CATEGORIES.includes(category as WulinProductCategory)) {
+        return false;
+      }
+
+      if (
+        typeof percent !== "number" ||
+        !Number.isInteger(percent) ||
+        percent < 0 ||
+        percent > WULIN_CATEGORY_BUY_MORE_MAX ||
+        percent % WULIN_CATEGORY_BUY_MORE_STEP !== 0
+      ) {
+        return false;
+      }
+    }
+  }
+
+  if (wulinBonus.productionLines !== undefined) {
+    const productionLines = wulinBonus.productionLines;
+    if (productionLines === null || typeof productionLines !== "object" || Array.isArray(productionLines)) {
+      return false;
+    }
+
+    for (const [productName, productionLine] of Object.entries(productionLines)) {
+      if (!WULIN_PRODUCTION_LINE_PRODUCTS.includes(productName as (typeof WULIN_PRODUCTION_LINE_PRODUCTS)[number])) {
+        return false;
+      }
+
+      if (productionLine === null || typeof productionLine !== "object" || Array.isArray(productionLine)) {
+        return false;
+      }
+
+      if (
+        Object.keys(productionLine).filter((key) => !["enabled", "baseBuyLot"].includes(key)).length > 0
+      ) {
+        return false;
+      }
+
+      const line = productionLine as any;
+      if (line.enabled !== undefined && typeof line.enabled !== "boolean") {
+        return false;
+      }
+
+      if (line.baseBuyLot !== undefined) {
+        if (
+          typeof line.baseBuyLot !== "number" ||
+          !Number.isInteger(line.baseBuyLot) ||
+          line.baseBuyLot < WULIN_PRODUCTION_LINE_BASE_MIN ||
+          line.baseBuyLot > WULIN_PRODUCTION_LINE_BASE_MAX
+        ) {
+          return false;
+        }
+      }
+    }
+  }
+
+  if (wulinBonus.taxReductionTaskLevel !== undefined) {
+    const level = wulinBonus.taxReductionTaskLevel;
+    if (
+      typeof level !== "number" ||
+      !Number.isInteger(level) ||
+      level < WULIN_TAX_REDUCTION_TASK_LEVEL_MIN ||
+      level > WULIN_TAX_REDUCTION_TASK_LEVEL_MAX
+    ) {
+      return false;
+    }
+  }
+
   return true;
 };
 
@@ -298,6 +411,24 @@ export const mergePlayerConfigs = (newConfig: any): PlayerConfig => {
       ...INITIAL_PLAYER_CONFIG.productsBuyMorePercent,
       ...newConfig.productsBuyMorePercent,
     },
+    wulinBonus: {
+      categoryBuyMorePercent: {
+        ...INITIAL_PLAYER_CONFIG.wulinBonus.categoryBuyMorePercent,
+        ...newConfig.wulinBonus?.categoryBuyMorePercent,
+      },
+      productionLines: {
+        明前龙井: {
+          ...INITIAL_PLAYER_CONFIG.wulinBonus.productionLines.明前龙井,
+          ...newConfig.wulinBonus?.productionLines?.明前龙井,
+        },
+        龙井茶: {
+          ...INITIAL_PLAYER_CONFIG.wulinBonus.productionLines.龙井茶,
+          ...newConfig.wulinBonus?.productionLines?.龙井茶,
+        },
+      },
+      taxReductionTaskLevel:
+        newConfig.wulinBonus?.taxReductionTaskLevel ?? INITIAL_PLAYER_CONFIG.wulinBonus.taxReductionTaskLevel,
+    },
   };
 };
 
@@ -345,6 +476,25 @@ export const INITIAL_PLAYER_CONFIG: PlayerConfig = {
   productUnlockStatus: {},
   events: {},
   excludedCities: [],
+  wulinBonus: {
+    categoryBuyMorePercent: {
+      嗜好品: 0,
+      布料: 0,
+      食品: 0,
+      工艺品: 0,
+    },
+    productionLines: {
+      明前龙井: {
+        enabled: true,
+        baseBuyLot: WULIN_PRODUCTION_LINE_DEFAULT_BASE_BUY_LOTS.明前龙井,
+      },
+      龙井茶: {
+        enabled: true,
+        baseBuyLot: WULIN_PRODUCTION_LINE_DEFAULT_BASE_BUY_LOTS.龙井茶,
+      },
+    },
+    taxReductionTaskLevel: 0,
+  },
   allExchangesBuyMorePercent: 0,
   productsBuyMorePercent: {},
 };

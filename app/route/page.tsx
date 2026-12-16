@@ -2,7 +2,8 @@
 
 import usePlayerConfig from "@/hooks/usePlayerConfig";
 import useRouteCalculation from "@/hooks/useRouteCalculation";
-import { Box, Typography } from "@mui/material";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import { Box, Button, Typography } from "@mui/material";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import { sendGTMEvent } from "@next/third-parties/google";
@@ -10,7 +11,7 @@ import { useContext, useState } from "react";
 import DetailedSimulationTab from "../components/route-page/tabs/detailed-simulation-tab";
 import OnegraphTab from "../components/route-page/tabs/onegraph-tab";
 import PlayerConfigTab from "../components/route-page/tabs/player-config-tab";
-import RouteCycleTab from "../components/route-page/tabs/route-cycle-tab";
+import RouteCycleTab, { RouteCycleInputs } from "../components/route-page/tabs/route-cycle-tab";
 import RouteSelectionTab from "../components/route-page/tabs/route-selection-tab";
 import { PriceContext } from "../price-provider";
 
@@ -19,6 +20,11 @@ export default function RoutePage() {
 
   /* tabs */
   const [tabIndex, setTabIndex] = useState(0);
+  const [routeCycleInputs, setRouteCycleInputs] = useState<RouteCycleInputs>({
+    maxBargainCount: 3,
+    maxRaiseCount: 3,
+    maxRestockCount: 3,
+  });
   const tabNames = ["一图流", "个性化设置", "线路优选", "硬核模拟", "环路推荐", "计算说明"];
   const onTabChange = (newIndex: number) => {
     setTabIndex(newIndex);
@@ -54,6 +60,7 @@ export default function RoutePage() {
     switchSourceAndTargetCities,
     cityGroupedExchangesAllTargetCities,
     cityGroupedExchangesSelectedTargetCities,
+    recalculate,
   } = useRouteCalculation({ playerConfig, prices });
 
   /* tracking */
@@ -63,7 +70,10 @@ export default function RoutePage() {
 
   return (
     <Box>
-      <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
+      <Box
+        sx={{ borderBottom: 1, borderColor: "divider" }}
+        className="flex items-center justify-between gap-2 flex-wrap"
+      >
         <Tabs
           value={tabIndex}
           onChange={(_e: React.SyntheticEvent, newIndex: number) => onTabChange(newIndex)}
@@ -75,11 +85,17 @@ export default function RoutePage() {
             <Tab label={tabName} key={`tab-${index}`} />
           ))}
         </Tabs>
+        <Box className="flex items-center gap-2 pr-2 py-1">
+          <Button size="small" variant="outlined" startIcon={<RefreshIcon />} onClick={recalculate}>
+            重新计算
+          </Button>
+        </Box>
       </Box>
 
       {/* 一图流 */}
       <div role="tabpanel" hidden={tabIndex !== 0}>
         <OnegraphTab
+          active={tabIndex === 0}
           playerConfig={playerConfig}
           onPlayerConfigChange={onPlayerConfigChange}
           onGoBargainChange={onGoBargainChange}
@@ -104,6 +120,7 @@ export default function RoutePage() {
       {/* 线路优选 */}
       <div role="tabpanel" hidden={tabIndex !== 2}>
         <RouteSelectionTab
+          active={tabIndex === 2}
           playerConfig={playerConfig}
           cityGroupedExchangesAllTargetCities={cityGroupedExchangesAllTargetCities}
         />
@@ -123,7 +140,13 @@ export default function RoutePage() {
 
       {/* 环路推荐 */}
       <div role="tabpanel" hidden={tabIndex !== 4}>
-        <RouteCycleTab playerConfig={playerConfig} prices={prices} />
+        <RouteCycleTab
+          active={tabIndex === 4}
+          playerConfig={playerConfig}
+          prices={prices}
+          routeCycleInputs={routeCycleInputs}
+          setRouteCycleInputs={setRouteCycleInputs}
+        />
       </div>
 
       {/* 计算说明 */}

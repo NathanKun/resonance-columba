@@ -48,6 +48,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import { sendGTMEvent } from "@next/third-parties/google";
 import { useContext, useMemo, useState } from "react";
+import useDebouncedMemo from "@/hooks/useDebouncedMemo";
 import { PriceContext } from "../../../price-provider";
 import StatedIconButton from "../StatedIconButton";
 import BargainInputs from "../bargain-inputs";
@@ -56,6 +57,7 @@ import OnegraphMultiConfigSelect from "../onegraph-multi-config-select";
 import OneGraphRouteDialog from "../onegraph-route-dialog";
 
 interface OnegraphTabProps {
+  active: boolean;
   playerConfig: PlayerConfig;
   onPlayerConfigChange: (field: string, value: any) => void;
   onGoBargainChange: (field: string, value: number) => void;
@@ -67,7 +69,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
   const MAX_ONEGRAPH_MAX_RESTOCK_SLIDER = 20;
 
   /* props */
-  const { playerConfig, onPlayerConfigChange, onGoBargainChange } = props;
+  const { active, playerConfig, onPlayerConfigChange, onGoBargainChange } = props;
   const {
     goAndReturn: onegraphGoAndReturn,
     maxRestock: onegraphMaxRestock,
@@ -132,21 +134,26 @@ export default function OnegraphTab(props: OnegraphTabProps) {
 
   /* onegraph route calculations */
   // no brain brute force aller-retour calculation :)
-  const onegraphBuyCombinationsGo = useMemo(
+  const onegraphBuyCombinationsGo = useDebouncedMemo(
     () =>
-      calculateOneGraphBuyCombinations(
-        prices,
-        playerConfig.maxLot,
-        playerConfig.bargain,
-        playerConfig.prestige,
-        playerConfig.roles,
-        playerConfig.productUnlockStatus,
-        playerConfig.allExchangesBuyMorePercent,
-        playerConfig.productsBuyMorePercent,
-        playerConfig.events,
-        playerConfig.excludedCities,
-      ),
+      active
+        ? calculateOneGraphBuyCombinations(
+            prices,
+            playerConfig.maxLot,
+            playerConfig.bargain,
+            playerConfig.prestige,
+            playerConfig.roles,
+            playerConfig.productUnlockStatus,
+            playerConfig.allExchangesBuyMorePercent,
+            playerConfig.productsBuyMorePercent,
+            playerConfig.events,
+            playerConfig.excludedCities,
+            playerConfig.wulinBonus,
+            onegraphMaxRestock,
+          )
+        : {},
     [
+      active,
       prices,
       playerConfig.maxLot,
       playerConfig.bargain,
@@ -157,24 +164,33 @@ export default function OnegraphTab(props: OnegraphTabProps) {
       playerConfig.productsBuyMorePercent,
       playerConfig.events,
       playerConfig.excludedCities,
+      playerConfig.wulinBonus,
+      onegraphMaxRestock,
     ],
+    200,
   );
 
-  const onegraphBuyCombinationsRt = useMemo(
+  const onegraphBuyCombinationsRt = useDebouncedMemo(
     () =>
-      calculateOneGraphBuyCombinations(
-        prices,
-        playerConfig.maxLot,
-        playerConfig.returnBargain,
-        playerConfig.prestige,
-        playerConfig.roles,
-        playerConfig.productUnlockStatus,
-        playerConfig.allExchangesBuyMorePercent,
-        playerConfig.productsBuyMorePercent,
-        playerConfig.events,
-        playerConfig.excludedCities,
-      ),
+      active && onegraphGoAndReturn
+        ? calculateOneGraphBuyCombinations(
+            prices,
+            playerConfig.maxLot,
+            playerConfig.returnBargain,
+            playerConfig.prestige,
+            playerConfig.roles,
+            playerConfig.productUnlockStatus,
+            playerConfig.allExchangesBuyMorePercent,
+            playerConfig.productsBuyMorePercent,
+            playerConfig.events,
+            playerConfig.excludedCities,
+            playerConfig.wulinBonus,
+            onegraphMaxRestock,
+          )
+        : {},
     [
+      active,
+      onegraphGoAndReturn,
       prices,
       playerConfig.maxLot,
       playerConfig.returnBargain,
@@ -185,11 +201,17 @@ export default function OnegraphTab(props: OnegraphTabProps) {
       playerConfig.productsBuyMorePercent,
       playerConfig.events,
       playerConfig.excludedCities,
+      playerConfig.wulinBonus,
+      onegraphMaxRestock,
     ],
+    200,
   );
 
   const onegraphRecommendations = useMemo(() => {
     const results: OnegraphRecommendations = {};
+    if (!active) {
+      return results;
+    }
     for (const fromCity of availableCities) {
       results[fromCity] = {};
       for (const toCity of availableCities) {
@@ -197,6 +219,15 @@ export default function OnegraphTab(props: OnegraphTabProps) {
         let reco = getOneGraphRecommendation(onegraphMaxRestock, false, fromCity, toCity, onegraphBuyCombinationsGo);
         if (!reco || reco.length === 0) continue;
         const simpleGo = reco[0];
+
+        if (!onegraphGoAndReturn) {
+          results[fromCity][toCity] = {
+            simpleGo,
+            goAndReturn: [],
+            goAndReturnTotal: simpleGo,
+          };
+          continue;
+        }
 
         reco = getOneGraphRecommendation(
           onegraphMaxRestock,
@@ -242,7 +273,14 @@ export default function OnegraphTab(props: OnegraphTabProps) {
     // console.debug(onegraphBuyCombinationsGo, onegraphBuyCombinationsRt, results);
 
     return results;
-  }, [availableCities, onegraphBuyCombinationsGo, onegraphMaxRestock, onegraphBuyCombinationsRt]);
+  }, [
+    active,
+    availableCities,
+    onegraphBuyCombinationsGo,
+    onegraphBuyCombinationsRt,
+    onegraphGoAndReturn,
+    onegraphMaxRestock,
+  ]);
 
   const topProfits: OnegraphTopProfit = useMemo(() => {
     let goProfits: OnegraphTopProfitItem[] = [];
@@ -250,7 +288,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
     for (const fromCity in onegraphRecommendations) {
       for (const toCity in onegraphRecommendations[fromCity]) {
         const reco = onegraphRecommendations[fromCity][toCity];
-        if (!reco || !reco.simpleGo || reco.goAndReturn?.length !== 2) continue;
+        if (!reco || !reco.simpleGo) continue;
         goProfits.push({
           profit: reco.simpleGo.profit,
           profitPerFatigue: reco.simpleGo.profitPerFatigue,
@@ -260,6 +298,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
           toCity,
         });
 
+        if (!onegraphGoAndReturn || reco.goAndReturn?.length !== 2) continue;
         goAndReturnProfits.push({
           profit: reco.goAndReturnTotal.profit,
           profitPerFatigue: reco.goAndReturnTotal.profitPerFatigue,
@@ -305,7 +344,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
       byProfitPerFatigue,
       byGeneralProfitIndex,
     };
-  }, [onegraphRecommendations]);
+  }, [onegraphGoAndReturn, onegraphRecommendations]);
 
   /* onegraph dialog */
   const showOneGraphRouteDialog = (fromCity: CityName, toCity: CityName) => {
