@@ -9,9 +9,9 @@
 //    base success rate: 67%
 //    each city prestige level increase 0.5% success rate
 //    each successful bargain / raise decrease 10% success rate
-//    role resonance skill bargain.firstTrySuccessRate can increase success rate by it's value, it will be deactivated after first successful bargain
+//    role resonance skill bargain.firstTrySuccessRate applies only to the first attempt, even if that attempt fails
 //    role resonance skill bargain.afterFailedSuccessRate can increase success rate by it's value, it is activated after any failed bargain, until next successful bargain
-//    role resonance skill bargain.firstTrySuccessRate and bargain.afterFailedSuccessRate can be activated at the same time
+//    role resonance skill bargain.firstTrySuccessRate and bargain.afterFailedSuccessRate can both be active in the same calculation
 // 3. bargain / raise raise rate
 //    base bargain rate is 3%
 //    base raise rate is 2%
@@ -146,9 +146,8 @@ export const simulateBargain = (
       // add role resonance skill success rate
       successRate += type === "bargain" ? skillBargainSuccessRate : skillRaiseSuccessRate;
 
-      // check if can apply firstTrySuccessRate by finding any successful bargain before
-      const previousSuccess = bargainResult.slice(0, i).find((success) => success);
-      if (!previousSuccess) {
+      // firstTrySuccessRate applies only to the first attempt, even if it failed
+      if (i === 0) {
         successRate += firstTrySuccessRate;
       }
 

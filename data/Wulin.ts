@@ -2,7 +2,7 @@ import { CityName } from "@/data/Cities";
 
 export const WULIN_CITY: CityName = "武林源";
 
-export const WULIN_PRODUCT_CATEGORIES = ["嗜好品", "布料", "食品", "工艺品"] as const;
+export const WULIN_PRODUCT_CATEGORIES = ["食品", "工艺品", "布料", "嗜好品"] as const;
 export type WulinProductCategory = (typeof WULIN_PRODUCT_CATEGORIES)[number];
 
 export const WULIN_CATEGORY_PRODUCTS: Record<WulinProductCategory, string[]> = {
