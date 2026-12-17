@@ -1,9 +1,17 @@
 import { CITIES, CITY_BELONGS_TO, CityName } from "@/data/Cities";
 import { EVENTS } from "@/data/Event";
 import { findFatigue } from "@/data/Fatigue";
-import { PRESTIGES } from "@/data/Prestige";
+import { applyFixedCityPrestige, PRESTIGES } from "@/data/Prestige";
 import { PRODUCTS } from "@/data/Products";
 import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
+import {
+  WULIN_CITY,
+  WULIN_PRODUCTION_LINE_DEFAULT_BASE_BUY_LOTS,
+  WULIN_PRODUCTION_LINE_PRODUCTS,
+  WULIN_PRODUCT_CATEGORY_MAP,
+  WULIN_TAX_REDUCTION_PER_LEVEL,
+  WulinProductionLineProduct,
+} from "@/data/Wulin";
 import { GetPricesProducts } from "@/interfaces/get-prices";
 import {
   PlayerConfig,
@@ -13,6 +21,7 @@ import {
   PlayerConfigProductBuyMorePercent,
   PlayerConfigProductUnlockStatus,
   PlayerConfigRoles,
+  PlayerConfigWulinBonus,
 } from "@/interfaces/player-config";
 import { Product } from "@/interfaces/product";
 import {
@@ -26,6 +35,7 @@ import {
   OnegraphPriceData,
   OnegraphPriceDataItem,
 } from "@/interfaces/route-page";
+import { getBaseTaxRate, getEffectiveTaxRate } from "@/utils/tax-utils";
 
 export const GENERAL_PROFIT_INDEX_RESTOCK_FATIGUE_CONSTANT = 33;
 
@@ -36,6 +46,88 @@ export const calculateGeneralProfitIndex = (profit: number, fatigue: number, res
 
 export const calculateBuyLot = (baseBuyLot: number, totalBuyMorePercent: number) => {
   return Math.round((baseBuyLot * (100 + totalBuyMorePercent)) / 100);
+};
+
+export interface WulinBuyLotModifier {
+  categoryBuyMorePercent: number;
+  baseBuyLot: number | null;
+  productionLineDisabled: boolean;
+}
+
+export const getWulinBuyLotModifier = (
+  wulinBonus: PlayerConfigWulinBonus | undefined,
+  productName: string,
+  fromCity: CityName,
+): WulinBuyLotModifier => {
+  if (fromCity !== WULIN_CITY) {
+    return { categoryBuyMorePercent: 0, baseBuyLot: null, productionLineDisabled: false };
+  }
+
+  const category = WULIN_PRODUCT_CATEGORY_MAP[productName];
+  const categoryBuyMorePercent = category ? (wulinBonus?.categoryBuyMorePercent?.[category] ?? 0) : 0;
+
+  const isProductionLineProduct = (WULIN_PRODUCTION_LINE_PRODUCTS as string[]).includes(productName);
+  if (!isProductionLineProduct) {
+    return { categoryBuyMorePercent, baseBuyLot: null, productionLineDisabled: false };
+  }
+
+  const productionLineProduct = productName as WulinProductionLineProduct;
+  const productionLine = wulinBonus?.productionLines?.[productionLineProduct];
+  const productionLineEnabled = productionLine?.enabled ?? true;
+  if (!productionLineEnabled) {
+    return { categoryBuyMorePercent, baseBuyLot: null, productionLineDisabled: true };
+  }
+
+  const baseBuyLot =
+    productionLine?.baseBuyLot ?? WULIN_PRODUCTION_LINE_DEFAULT_BASE_BUY_LOTS[productionLineProduct];
+
+  return { categoryBuyMorePercent, baseBuyLot, productionLineDisabled: false };
+};
+
+export const getWulinTaxReduction = (wulinBonus: PlayerConfigWulinBonus | undefined): number => {
+  return (wulinBonus?.taxReductionTaskLevel ?? 0) * WULIN_TAX_REDUCTION_PER_LEVEL;
+};
+
+export const getWulinBuyLotPreview = (playerConfig: PlayerConfig, productName: string): number => {
+  const product = PRODUCTS.find((p) => p.name === productName);
+  if (!product) {
+    return 0;
+  }
+
+  if (playerConfig.productUnlockStatus?.[productName] === false) {
+    return 0;
+  }
+
+  if (playerConfig.excludedCities?.includes(WULIN_CITY)) {
+    return 0;
+  }
+
+  const wulinModifier = getWulinBuyLotModifier(playerConfig.wulinBonus, productName, WULIN_CITY);
+  if (wulinModifier.productionLineDisabled) {
+    return 0;
+  }
+
+  const effectivePrestige = applyFixedCityPrestige(playerConfig.prestige);
+  const fromCityMaster = CITY_BELONGS_TO[WULIN_CITY] ?? WULIN_CITY;
+  const buyPrestige = PRESTIGES.find((p) => p.level === effectivePrestige[fromCityMaster]);
+  const prestigeBuyMorePercent = buyPrestige ? buyPrestige.extraBuy * 100 : 0;
+
+  const resonanceSkillBuyMorePercent = getResonanceSkillBuyMorePercent(playerConfig.roles, product, WULIN_CITY);
+  const eventBuyMorePercent = getGameEventBuyMorePercent(product, WULIN_CITY, playerConfig.events);
+  const allExchangesBuyMorePercent = playerConfig.allExchangesBuyMorePercent ?? 0;
+  const productBuyMorePercent = playerConfig.productsBuyMorePercent?.[product.name] ?? 0;
+
+  const totalBuyMorePercent =
+    resonanceSkillBuyMorePercent +
+    prestigeBuyMorePercent +
+    eventBuyMorePercent +
+    allExchangesBuyMorePercent +
+    productBuyMorePercent +
+    wulinModifier.categoryBuyMorePercent;
+
+  const baseBuyLot = wulinModifier.baseBuyLot ?? product.buyLot?.[WULIN_CITY] ?? 0;
+
+  return calculateBuyLot(baseBuyLot, totalBuyMorePercent);
 };
 
 const getProductsOfCity = (city: CityName) => PRODUCTS.filter((product) => product.buyPrices[city]);
@@ -59,6 +151,8 @@ export const calculateExchanges = (
   }
 
   const excludedCities = playerConfig.excludedCities ?? [];
+  const prestige = applyFixedCityPrestige(playerConfig.prestige);
+  const wulinTaxReduction = getWulinTaxReduction(playerConfig.wulinBonus);
 
   for (const fromCity of fromCities) {
     if (excludedCities.includes(fromCity)) {
@@ -69,16 +163,14 @@ export const calculateExchanges = (
       (product) => playerConfig.productUnlockStatus?.[product.name] ?? true,
     );
     const fromCityMaster = CITY_BELONGS_TO[fromCity] ?? fromCity;
-    const buyPrestige = PRESTIGES.find((prestige) => prestige.level === playerConfig.prestige[fromCityMaster]);
+    const buyPrestige = PRESTIGES.find((p) => p.level === prestige[fromCityMaster]);
     if (!buyPrestige) {
-      console.warn(
-        `Prestige configurtation not found for ${fromCityMaster} level ${playerConfig.prestige[fromCityMaster]}`,
-      );
+      console.warn(`Prestige configurtation not found for ${fromCityMaster} level ${prestige[fromCityMaster]}`);
       continue;
     }
 
-    // get resonance skill tax cut percent of this city
-    const resonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(playerConfig.roles, fromCity);
+    // get resonance skill tax cut percent of the buying city
+    const buyResonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(playerConfig.roles, fromCity);
     const allExchangesBuyMorePercent = playerConfig.allExchangesBuyMorePercent ?? 0;
 
     const buys: Buy[] = availableProducts
@@ -89,8 +181,16 @@ export const calculateExchanges = (
           return [];
         }
 
+        const wulinModifier = getWulinBuyLotModifier(playerConfig.wulinBonus, product.name, fromCity);
+        if (wulinModifier.productionLineDisabled) {
+          return [];
+        }
+
         // skip if no buy lot data
         let buyLot = product.buyLot?.[fromCity] ?? 0;
+        if (wulinModifier.baseBuyLot !== null) {
+          buyLot = wulinModifier.baseBuyLot;
+        }
         if (buyLot === 0) {
           console.warn(`Buy lot not found for ${product.name} in ${fromCity}`);
           return [];
@@ -114,7 +214,8 @@ export const calculateExchanges = (
           prestigeBuyMorePercent +
           eventBuyMorePercent +
           allExchangesBuyMorePercent +
-          productBuyMorePercent;
+          productBuyMorePercent +
+          wulinModifier.categoryBuyMorePercent;
 
         // apply buy more percent to buy lot
         buyLot = calculateBuyLot(buyLot, totalBuyMorePercent);
@@ -151,14 +252,15 @@ export const calculateExchanges = (
         buyPrice = buyPrice * (1 - bargain / 100);
         buyPrice = Math.round(buyPrice);
 
-        // get prestiged tax to buy price
-        let tax = buyPrestige.specialTax[fromCityMaster] ?? buyPrestige.generalTax;
-
         // get game event tax variation
         const eventTaxVariation = getGameEventTaxVariation(product, fromCity, playerConfig.events);
 
-        // sum all tax variation
-        tax += eventTaxVariation + resonanceSkillTaxCutPercent;
+        // 统一计算有效买入税率，所有减免只应用一次
+        const tax = getEffectiveTaxRate(getBaseTaxRate(buyPrestige, fromCityMaster), {
+          eventTaxVariation,
+          resonanceSkillTaxCutPercent: buyResonanceSkillTaxCutPercent,
+          wulinTaxReduction: fromCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+        });
 
         // don't apply tax to buy price yet, tax should be deducted from profit later
 
@@ -183,13 +285,12 @@ export const calculateExchanges = (
       }
 
       const toCityMaster = CITY_BELONGS_TO[toCity] ?? toCity;
-      const sellPrestige = PRESTIGES.find((prestige) => prestige.level === playerConfig.prestige[toCityMaster]);
+      const sellPrestige = PRESTIGES.find((p) => p.level === prestige[toCityMaster]);
       if (!sellPrestige) {
-        console.warn(
-          `Prestige configurtation not found for ${toCityMaster} level ${playerConfig.prestige[toCityMaster]}`,
-        );
+        console.warn(`Prestige configurtation not found for ${toCityMaster} level ${prestige[toCityMaster]}`);
         continue;
       }
+      const sellResonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(playerConfig.roles, toCity);
 
       const oneRouteExchanges: Exchange[] = buys.flatMap((buy) => {
         const currentPriceObject = prices[buy.product]?.["sell"]?.[toCity];
@@ -225,17 +326,17 @@ export const calculateExchanges = (
         // calculate profit
         let singleProfit = sellPrice - buy.buyPrice;
 
-        // get prestiged tax to profit
-        let sellTaxRate = sellPrestige.specialTax[toCityMaster] ?? sellPrestige.generalTax;
-
-        // sum all tax variation
-        sellTaxRate += resonanceSkillTaxCutPercent;
+        // 统一计算有效卖出税率
+        const sellTaxRate = getEffectiveTaxRate(getBaseTaxRate(sellPrestige, toCityMaster), {
+          resonanceSkillTaxCutPercent: sellResonanceSkillTaxCutPercent,
+          wulinTaxReduction: toCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+        });
 
         // deduct sell tax, it applies to (sell price - buy price before buy tax)
         singleProfit -= singleProfit * sellTaxRate;
 
         // deduct buy tax from profit
-        singleProfit -= buy.buyPrice * (buy.buyTaxRate + resonanceSkillTaxCutPercent);
+        singleProfit -= buy.buyPrice * buy.buyTaxRate;
 
         // lot profit
         const lotProfit = Math.round(singleProfit * buy.buyLot);
@@ -408,6 +509,8 @@ export const calculateOneGraphBuyCombinations = (
   productsBuyMorePercent: PlayerConfigProductBuyMorePercent,
   playerConfigEvents: PlayerConfigEvents,
   excludedCities: CityName[] = [],
+  wulinBonus?: PlayerConfigWulinBonus,
+  maxRestock: number = 50,
 ): OnegraphBuyCombinations => {
   // skip if Server side rendering
   if (typeof window === "undefined") {
@@ -421,15 +524,18 @@ export const calculateOneGraphBuyCombinations = (
 
   const start = performance.now();
 
+  const effectivePrestige = applyFixedCityPrestige(prestige);
+  const wulinTaxReduction = getWulinTaxReduction(wulinBonus);
+
   const { bargainPercent, raisePercent, bargainFatigue, raiseFatigue, disabled: barginDisabled } = bargain;
 
   const pricesData: OnegraphPriceData = {};
   const availableCities = CITIES.filter((city) => !excludedCities.includes(city));
   for (const fromCity of availableCities) {
     const fromCityMaster = CITY_BELONGS_TO[fromCity] ?? fromCity;
-    const buyPrestige = PRESTIGES.find((p) => p.level === prestige[fromCityMaster]);
+    const buyPrestige = PRESTIGES.find((p) => p.level === effectivePrestige[fromCityMaster]);
     if (!buyPrestige) {
-      console.warn(`Prestige configurtation not found for ${fromCityMaster} level ${prestige[fromCityMaster]}`);
+      console.warn(`Prestige configurtation not found for ${fromCityMaster} level ${effectivePrestige[fromCityMaster]}`);
       continue;
     }
 
@@ -443,8 +549,8 @@ export const calculateOneGraphBuyCombinations = (
         continue;
       }
 
-      // get resonance skill tax cut percent of this city
-      const resonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(roles, fromCity);
+      // get resonance skill tax cut percent of the buying city
+      const buyResonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(roles, fromCity);
 
       // calculate buy price and buy lot
       let pdtPrices: OnegraphPriceDataItem[] = availableProducts.flatMap((product) => {
@@ -455,6 +561,11 @@ export const calculateOneGraphBuyCombinations = (
         const name = product.name;
         const priceData = prices[name];
 
+        const wulinModifier = getWulinBuyLotModifier(wulinBonus, name, fromCity);
+        if (wulinModifier.productionLineDisabled) {
+          return [];
+        }
+
         // guard
         let buyPrice = priceData?.["buy"]?.[fromCity]?.price ?? 0;
 
@@ -464,6 +575,9 @@ export const calculateOneGraphBuyCombinations = (
         }
 
         let buyLot = product.buyLot?.[fromCity] ?? 0;
+        if (wulinModifier.baseBuyLot !== null) {
+          buyLot = wulinModifier.baseBuyLot;
+        }
         if (buyLot === 0) {
           console.warn(`Buy lot not found for ${name} in ${fromCity}`);
           return [];
@@ -473,14 +587,15 @@ export const calculateOneGraphBuyCombinations = (
         const bargain = barginDisabled ? 0 : (bargainPercent ?? 0);
         buyPrice = buyPrice * (1 - bargain / 100);
 
-        // get prestiged tax to buy price
-        let tax = buyPrestige.specialTax[fromCityMaster] ?? buyPrestige.generalTax;
-
         // get game event tax variation
         const eventTaxVariation = getGameEventTaxVariation(product, fromCity, playerConfigEvents);
 
-        // sum all tax variation
-        tax += eventTaxVariation + resonanceSkillTaxCutPercent;
+        // 统一计算有效买入税率，所有减免只应用一次
+        const tax = getEffectiveTaxRate(getBaseTaxRate(buyPrestige, fromCityMaster), {
+          eventTaxVariation,
+          resonanceSkillTaxCutPercent: buyResonanceSkillTaxCutPercent,
+          wulinTaxReduction: fromCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+        });
 
         // don't apply tax to buy price yet, tax should be deducted from profit later
 
@@ -502,7 +617,8 @@ export const calculateOneGraphBuyCombinations = (
           prestigeBuyMorePercent +
           eventBuyMorePercent +
           allExchangesBuyMorePercent +
-          productBuyMorePercent;
+          productBuyMorePercent +
+          wulinModifier.categoryBuyMorePercent;
 
         // apply buy more percent to buy lot
         buyLot = calculateBuyLot(buyLot, totalBuyMorePercent);
@@ -522,11 +638,12 @@ export const calculateOneGraphBuyCombinations = (
       }, []);
 
       const toCityMaster = CITY_BELONGS_TO[toCity] ?? toCity;
-      const sellPrestige = PRESTIGES.find((p) => p.level === prestige[toCityMaster]);
+      const sellPrestige = PRESTIGES.find((p) => p.level === effectivePrestige[toCityMaster]);
       if (!sellPrestige) {
-        console.warn(`Prestige configurtation not found for ${toCityMaster} level ${prestige[toCityMaster]}`);
+        console.warn(`Prestige configurtation not found for ${toCityMaster} level ${effectivePrestige[toCityMaster]}`);
         continue;
       }
+      const sellResonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(roles, toCity);
 
       // calculate sell price and songle profit
       pdtPrices = pdtPrices
@@ -546,17 +663,17 @@ export const calculateOneGraphBuyCombinations = (
           // calculate profit
           let singleProfit = sellPrice - buyPrice;
 
-          // get prestiged tax
-          let sellTaxRate = sellPrestige.specialTax[toCityMaster] ?? sellPrestige.generalTax;
-
-          // sum all tax variation
-          sellTaxRate += resonanceSkillTaxCutPercent;
+          // 统一计算有效卖出税率
+          const sellTaxRate = getEffectiveTaxRate(getBaseTaxRate(sellPrestige, toCityMaster), {
+            resonanceSkillTaxCutPercent: sellResonanceSkillTaxCutPercent,
+            wulinTaxReduction: toCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+          });
 
           // deduct sell tax, it applies to (sell price - buy price before buy tax)
           singleProfit -= singleProfit * sellTaxRate;
 
           // deduct buy tax from profit
-          singleProfit -= buyPrice * (it.buyTaxRate + resonanceSkillTaxCutPercent);
+          singleProfit -= buyPrice * it.buyTaxRate;
 
           // round
           singleProfit = Math.round(singleProfit);
@@ -582,13 +699,14 @@ export const calculateOneGraphBuyCombinations = (
     }
   }
 
-  // calculate all restock possibilities, from 0-50, go and return
+  // calculate all restock possibilities, go and return
   const buyCombinations: OnegraphBuyCombinations = {};
+  const maxRestockCount = Math.min(50, Math.max(0, Math.floor(maxRestock)));
   for (const fromCity in pricesData) {
     for (const toCity in pricesData[fromCity]) {
       const priceData: OnegraphPriceDataItem[] = pricesData[fromCity][toCity]; // sorted
 
-      for (let restock = 0; restock <= 50; restock++) {
+      for (let restock = 0; restock <= maxRestockCount; restock++) {
         // start buying from the most profitable product, until maxLot is reached
         let usedLot = 0;
         let productIndex = 0;

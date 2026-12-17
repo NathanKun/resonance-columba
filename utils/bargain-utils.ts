@@ -23,6 +23,7 @@
 //    role resonance skill bargain.afterFailedLessFatigue can decrease fatigue consume after failed bargain by it's value
 
 import { CITY_BELONGS_TO, CityName } from "@/data/Cities";
+import { applyFixedCityPrestige } from "@/data/Prestige";
 import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
 import { PlayerConfigPrestige, PlayerConfigRoles } from "@/interfaces/player-config";
 
@@ -71,8 +72,10 @@ export const simulateBargain = (
     skillAfterFailedSuccessRate: afterFailedSuccessRate,
   } = bargainSummary;
 
+  const effectivePrestige = applyFixedCityPrestige(prestige);
+
   const maxTimes = Math.min(
-    getBargainMaxTimes(skillBargainCount, skillRaiseCount, prestige, city, type),
+    getBargainMaxTimes(skillBargainCount, skillRaiseCount, effectivePrestige, city, type),
     maxTriesParam,
     10
   ); // force max 10 tries, otherwise it will be too slow
@@ -82,7 +85,7 @@ export const simulateBargain = (
   const successFatigue = 8;
   const failedFatigue = successFatigue - fatigueReduceOnFailed;
 
-  const prestigeLevel = prestige[CITY_BELONGS_TO[city] ?? city] ?? 0;
+  const prestigeLevel = effectivePrestige[CITY_BELONGS_TO[city] ?? city] ?? 0;
 
   // make bargain stop when the success rate is more than 20%
   const maxSuccessTimes = Math.ceil(20 / bargainRatePerTry);

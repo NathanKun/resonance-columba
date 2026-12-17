@@ -1,6 +1,7 @@
 import { CITIES, CITY_BELONGS_TO, CityName } from "@/data/Cities";
 import { findFatigue } from "@/data/Fatigue";
-import { PRESTIGES } from "@/data/Prestige";
+import { applyFixedCityPrestige, PRESTIGES } from "@/data/Prestige";
+import { WULIN_CITY } from "@/data/Wulin";
 import { PRODUCTS } from "@/data/Products";
 import { GetPricesProducts } from "@/interfaces/get-prices";
 import {
@@ -8,14 +9,19 @@ import {
   PlayerConfigPrestige,
   PlayerConfigProductBuyMorePercent,
   PlayerConfigRoles,
+  PlayerConfigWulinBonus,
 } from "@/interfaces/player-config";
 import { Product } from "@/interfaces/product";
 import {
+  calculateBuyLot,
   calculateGeneralProfitIndex,
   getGameEventBuyMorePercent,
   getGameEventTaxVariation,
   getResonanceSkillBuyMorePercent,
+  getWulinBuyLotModifier,
+  getWulinTaxReduction,
 } from "./route-page-utils";
+import { getBaseTaxRate, getEffectiveTaxRate } from "./tax-utils";
 
 export const calculateRouteCycle = (
   prices: GetPricesProducts,
@@ -25,6 +31,7 @@ export const calculateRouteCycle = (
   allExchangesBuyMorePercent: number,
   productsBuyMorePercent: PlayerConfigProductBuyMorePercent,
   playerConfigEvents: PlayerConfigEvents,
+  wulinBonus?: PlayerConfigWulinBonus,
 ) => {
   const start = performance.now();
 
@@ -57,12 +64,15 @@ export const calculateRouteCycle = (
     };
   } = {}; // 从i城市买入到j城市卖出的商品列表和数量
 
+  const effectivePrestige = applyFixedCityPrestige(playerConfigPrestige);
+  const wulinTaxReduction = getWulinTaxReduction(wulinBonus);
+
   for (const fromCity of CITIES) {
     const fromCityMaster = CITY_BELONGS_TO[fromCity] ?? fromCity;
-    const buyPrestige = PRESTIGES.find((prestige) => prestige.level === playerConfigPrestige[fromCityMaster]);
+    const buyPrestige = PRESTIGES.find((prestige) => prestige.level === effectivePrestige[fromCityMaster]);
     if (!buyPrestige) {
       console.warn(
-        `Prestige configurtation not found for ${fromCityMaster} level ${playerConfigPrestige[fromCityMaster]}`,
+        `Prestige configurtation not found for ${fromCityMaster} level ${effectivePrestige[fromCityMaster]}`,
       );
       continue;
     }
@@ -76,16 +86,21 @@ export const calculateRouteCycle = (
       let profits: [Product, number][] = [];
       for (const product of PRODUCTS) {
         const toCityMaster = CITY_BELONGS_TO[toCity] ?? toCity;
-        const sellPrestige = PRESTIGES.find((prestige) => prestige.level === playerConfigPrestige[toCityMaster]);
+        const sellPrestige = PRESTIGES.find((prestige) => prestige.level === effectivePrestige[toCityMaster]);
         if (!sellPrestige) {
           console.warn(
-            `Prestige configurtation not found for ${toCityMaster} level ${playerConfigPrestige[toCityMaster]}`,
+            `Prestige configurtation not found for ${toCityMaster} level ${effectivePrestige[toCityMaster]}`,
           );
           continue;
         }
 
         const pdtName = product.name;
-        if (product.buyLot?.[fromCity] ?? 0 > 0) {
+        const wulinModifier = getWulinBuyLotModifier(wulinBonus, pdtName, fromCity);
+        if (wulinModifier.productionLineDisabled || wulinModifier.baseBuyLot === 0) {
+          continue;
+        }
+
+        if (wulinModifier.baseBuyLot !== null || (product.buyLot?.[fromCity] ?? 0) > 0) {
           const buyPrice = prices[pdtName]?.buy[fromCity]?.price ?? 0;
           if (buyPrice <= 0) {
             continue;
@@ -96,17 +111,19 @@ export const calculateRouteCycle = (
             continue;
           }
 
-          // get prestiged tax to buy price
-          let buyTax = buyPrestige.specialTax[fromCityMaster] ?? buyPrestige.generalTax;
-
           // get game event buy tax variation
           const eventTaxVariation = getGameEventTaxVariation(product, fromCity, playerConfigEvents);
 
-          // sum all buy tax variation
-          buyTax += eventTaxVariation;
+          // 统一计算有效买入税率，所有减免只应用一次
+          const buyTax = getEffectiveTaxRate(getBaseTaxRate(buyPrestige, fromCityMaster), {
+            eventTaxVariation,
+            wulinTaxReduction: fromCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+          });
 
-          // get prestiged sell tax to profit
-          const sellTaxRate = sellPrestige.specialTax[toCityMaster] ?? sellPrestige.generalTax;
+          // 统一计算有效卖出税率
+          const sellTaxRate = getEffectiveTaxRate(getBaseTaxRate(sellPrestige, toCityMaster), {
+            wulinTaxReduction: toCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+          });
 
           let s_profit = sellPrice - buyPrice;
           s_profit -= s_profit * sellTaxRate; // Tax when selling
@@ -137,18 +154,20 @@ export const calculateRouteCycle = (
             // get product investment buy more percent
             const productBuyMorePercent = productsBuyMorePercent?.[product.name] ?? 0;
 
+            // get wulin bonus buy more percent
+            const wulinModifier = getWulinBuyLotModifier(wulinBonus, product.name, fromCity);
+
             // sum all buy more percent
             const totalBuyMorePercent =
               resonanceSkillBuyMorePercent +
               prestigeBuyMorePercent +
               eventBuyMorePercent +
               allExchangesBuyMorePercent +
-              productBuyMorePercent;
+              productBuyMorePercent +
+              wulinModifier.categoryBuyMorePercent;
 
-            const buyLot = Math.min(
-              cap,
-              Math.round((product.buyLot![fromCity]! * (restock + 1) * (100 + totalBuyMorePercent)) / 100),
-            );
+            const baseBuyLot = wulinModifier.baseBuyLot ?? product.buyLot![fromCity]!;
+            const buyLot = Math.min(cap, calculateBuyLot(baseBuyLot, totalBuyMorePercent) * (restock + 1));
 
             profit += pdtProfit * buyLot;
             cap -= buyLot;

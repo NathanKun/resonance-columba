@@ -13,18 +13,20 @@ import TableRow from "@mui/material/TableRow";
 import { useEffect, useMemo, useState } from "react";
 
 export interface RouteSelectionTabProps {
-  playerConfig: PlayerConfig;
+  active: boolean;
+  calculationPlayerConfig: PlayerConfig;
   cityGroupedExchangesAllTargetCities: CityGroupedExchanges;
 }
 
 export default function RouteSelectionTab(props: RouteSelectionTabProps) {
   /* props */
-  const { playerConfig, cityGroupedExchangesAllTargetCities } = props;
+  const { active, calculationPlayerConfig, cityGroupedExchangesAllTargetCities } = props;
 
   /* states */
   const [selectedCityForReco, setSelectedCityForReco] = useState<CityName>("any");
 
-  const excludedCities = playerConfig.excludedCities;
+  // 使用结果快照中的排除城市，保证筛选条件与实际参与计算的数据一致
+  const excludedCities = calculationPlayerConfig.excludedCities;
   const availableCities = useMemo(
     () => CITIES.filter((city) => !excludedCities.includes(city)),
     [excludedCities],
@@ -37,20 +39,23 @@ export default function RouteSelectionTab(props: RouteSelectionTabProps) {
   }, [excludedCities, selectedCityForReco]);
 
   /* calculation */
-  const detailedRecommendations = useMemo(() => {
-    const results = [];
+  const detailedRecommendations: ReturnType<typeof getBestRoutesByNumberOfBuyingProductTypes>[] = useMemo(() => {
+    const results: ReturnType<typeof getBestRoutesByNumberOfBuyingProductTypes>[] = [];
+    if (!active) {
+      return results;
+    }
     for (let i = 1; i <= 7; i++) {
       results.push(
         getBestRoutesByNumberOfBuyingProductTypes(
           selectedCityForReco,
           i,
           cityGroupedExchangesAllTargetCities,
-          playerConfig
+          calculationPlayerConfig
         )
       );
     }
     return results;
-  }, [cityGroupedExchangesAllTargetCities, playerConfig, selectedCityForReco]);
+  }, [active, calculationPlayerConfig, cityGroupedExchangesAllTargetCities, selectedCityForReco]);
 
   return (
     <>

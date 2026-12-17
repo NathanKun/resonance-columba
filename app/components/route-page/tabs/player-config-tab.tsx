@@ -15,6 +15,7 @@ import NumberInput from "../number-input";
 import ProductUnlockSelect from "../product-unlock-select";
 import RoleSkillSelects from "../role-skill-selects";
 import SyncPlayerConfigPanel from "../sync-player-config-panel";
+import WulinBonusConfig from "../wulin-bonus-config";
 
 interface PlayerConfigTabProps {
   playerConfig: PlayerConfig;
@@ -81,13 +82,16 @@ export default function PlayerConfigTab(props: PlayerConfigTabProps) {
 
       <Box className="m-4">
         <Typography className="p-2">
-          声望等级：影响税收与单票商品购入量，目前仅支持8级以上。附属城市声望跟随主城。
+          声望等级：影响税收与单票商品购入量。附属城市声望跟随主城。
+          <span className="text-sm text-gray-500 dark:text-gray-400">
+            武林源的声望等级不影响计算效果（计算时始终按 0 级处理）。
+          </span>
         </Typography>
         {CITY_WITH_PRESTIGE.map((city) => (
           <NumberInput
             key={"prestige-input" + city}
             label={city}
-            min={1}
+            min={0}
             max={20}
             defaultValue={1}
             type="integer"
@@ -103,9 +107,10 @@ export default function PlayerConfigTab(props: PlayerConfigTabProps) {
       </Box>
 
       <Box className="m-4">
-        <Typography className="p-2">乘员共振</Typography>
         <Accordion>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}></AccordionSummary>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+            <Typography>乘员共振</Typography>
+          </AccordionSummary>
           <AccordionDetails className="p-0">
             <RoleSkillSelects playerConfig={playerConfig} setRoleResonance={setRoleResonance} />
           </AccordionDetails>
@@ -113,9 +118,10 @@ export default function PlayerConfigTab(props: PlayerConfigTabProps) {
       </Box>
 
       <Box className="m-4">
-        <Typography className="p-2">商品解锁</Typography>
         <Accordion>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}></AccordionSummary>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+            <Typography>商品解锁</Typography>
+          </AccordionSummary>
           <AccordionDetails className="p-0">
             <ProductUnlockSelect playerConfig={playerConfig} setProductUnlock={setProductUnlock} />
           </AccordionDetails>
@@ -123,10 +129,7 @@ export default function PlayerConfigTab(props: PlayerConfigTabProps) {
       </Box>
 
       <Box className="m-4">
-        <Typography className="p-2">排除城市</Typography>
-        <Typography className="px-2 pb-2 text-sm text-gray-500 dark:text-gray-400">
-          被排除的城市不会出现在线路计算中。
-        </Typography>
+        <Typography className="p-2">排除城市：被排除的城市不会出现在线路计算中。</Typography>
         <MultipleSelect
           label="排除城市"
           name="excludedCities"
@@ -142,11 +145,20 @@ export default function PlayerConfigTab(props: PlayerConfigTabProps) {
       </Box>
 
       <Box className="m-4">
-        <Typography className="p-2">常驻活动</Typography>
         <Accordion>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}></AccordionSummary>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+            <Typography>常驻活动</Typography>
+          </AccordionSummary>
           <AccordionDetails className="p-0">
             <GameEventConfigPanel playerConfig={playerConfig} setGameEvent={setGameEvent} />
+          </AccordionDetails>
+        </Accordion>
+        <Accordion>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+            <Typography>武林源加成</Typography>
+          </AccordionSummary>
+          <AccordionDetails className="p-0">
+            <WulinBonusConfig playerConfig={playerConfig} onPlayerConfigChange={onPlayerConfigChange} />
           </AccordionDetails>
         </Accordion>
       </Box>
