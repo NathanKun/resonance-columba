@@ -21,9 +21,25 @@ interface UseRouteCalculationResult {
   cityGroupedExchangesAllTargetCities: CityGroupedExchanges;
   cityGroupedExchangesSelectedTargetCities: CityGroupedExchanges;
   calculationConfigSnapshot: PlayerConfig;
+  isDirty: boolean;
   recalculationCount: number;
   recalculate: () => void;
 }
+
+const hasCalculationConfigChanged = (snapshot: PlayerConfig, current: PlayerConfig): boolean => {
+  return (
+    snapshot.maxLot !== current.maxLot ||
+    snapshot.bargain !== current.bargain ||
+    snapshot.prestige !== current.prestige ||
+    snapshot.roles !== current.roles ||
+    snapshot.productUnlockStatus !== current.productUnlockStatus ||
+    snapshot.events !== current.events ||
+    snapshot.excludedCities !== current.excludedCities ||
+    snapshot.wulinBonus !== current.wulinBonus ||
+    snapshot.allExchangesBuyMorePercent !== current.allExchangesBuyMorePercent ||
+    snapshot.productsBuyMorePercent !== current.productsBuyMorePercent
+  );
+};
 
 export default function useRouteCalculation(props: UseRouteCalculationProps): UseRouteCalculationResult {
   const { active, playerConfig, prices } = props;
@@ -38,6 +54,7 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
     {},
   );
   const [calculationConfigSnapshot, setCalculationConfigSnapshot] = useState<PlayerConfig>(playerConfig);
+  const [calculationPricesSnapshot, setCalculationPricesSnapshot] = useState<GetPricesProducts | null>(null);
   const [recalculationCount, setRecalculationCount] = useState(0);
   const hasCalculatedOnceRef = useRef(false);
   const manualRecalculationRef = useRef(false);
@@ -87,6 +104,7 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
         if (!cancelled) {
           setCityGroupedExchangesAllTargetCities(results);
           setCalculationConfigSnapshot(playerConfig);
+          setCalculationPricesSnapshot(prices);
           hasCalculatedOnceRef.current = true;
         }
       } catch (e) {
@@ -119,6 +137,10 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
     return results as CityGroupedExchanges;
   }, [cityGroupedExchangesAllTargetCities, selectedCities.sourceCities, selectedCities.targetCities]);
 
+  const isDirty =
+    calculationPricesSnapshot !== null &&
+    (prices !== calculationPricesSnapshot || hasCalculationConfigChanged(calculationConfigSnapshot, playerConfig));
+
   return {
     selectedCities,
     setSourceCities,
@@ -127,6 +149,7 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
     cityGroupedExchangesAllTargetCities,
     cityGroupedExchangesSelectedTargetCities,
     calculationConfigSnapshot,
+    isDirty,
     recalculationCount,
     recalculate,
   };

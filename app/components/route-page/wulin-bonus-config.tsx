@@ -35,6 +35,9 @@ export default function WulinBonusConfig(props: WulinBonusConfigProps) {
   const onCategoryBuyMorePercentChange = (category: WulinProductCategory, value: number) => {
     const step = WULIN_CATEGORY_BUY_MORE_STEP;
     const clamped = Math.max(0, Math.min(WULIN_CATEGORY_BUY_MORE_MAX, Math.round(value / step) * step));
+    if ((wulinBonus.categoryBuyMorePercent?.[category] ?? 0) === clamped) {
+      return;
+    }
     updateWulinBonus("categoryBuyMorePercent", {
       ...wulinBonus.categoryBuyMorePercent,
       [category]: clamped,
@@ -49,14 +52,18 @@ export default function WulinBonusConfig(props: WulinBonusConfigProps) {
     const line = wulinBonus.productionLines?.[productName];
     const enabled = line?.enabled ?? true;
     const baseBuyLot = line?.baseBuyLot ?? WULIN_PRODUCTION_LINE_DEFAULT_BASE_BUY_LOTS[productName];
+    const nextLine = {
+      enabled: field === "enabled" ? (value as boolean) : enabled,
+      baseBuyLot: field === "baseBuyLot" ? (value as number) : baseBuyLot,
+    };
+
+    if (line?.enabled === nextLine.enabled && line?.baseBuyLot === nextLine.baseBuyLot) {
+      return;
+    }
 
     updateWulinBonus("productionLines", {
       ...wulinBonus.productionLines,
-      [productName]: {
-        enabled,
-        baseBuyLot,
-        [field]: value,
-      },
+      [productName]: nextLine,
     });
   };
 
@@ -84,6 +91,9 @@ export default function WulinBonusConfig(props: WulinBonusConfigProps) {
                 WULIN_TAX_REDUCTION_TASK_LEVEL_MIN,
                 Math.min(WULIN_TAX_REDUCTION_TASK_LEVEL_MAX, newValue),
               );
+              if (taxReductionTaskLevel === clamped) {
+                return;
+              }
               updateWulinBonus("taxReductionTaskLevel", clamped);
             }}
           />

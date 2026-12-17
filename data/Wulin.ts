@@ -16,6 +16,7 @@ export type WulinProductionLineProduct = "明前龙井" | "龙井茶";
 
 export const WULIN_PRODUCTION_LINE_PRODUCTS: WulinProductionLineProduct[] = ["明前龙井", "龙井茶"];
 
+// 产线默认开启时的基础进货量，会覆盖数据包里的普通买入量（例如龙井茶在数据包中为 9）。
 export const WULIN_PRODUCTION_LINE_DEFAULT_BASE_BUY_LOTS: Record<WulinProductionLineProduct, number> = {
   明前龙井: 3,
   龙井茶: 10,
@@ -35,6 +36,8 @@ export const WULIN_CATEGORY_BUY_MORE_MAX = 200;
 export const WULIN_CATEGORY_BUY_MORE_STEP = 10;
 export const WULIN_PRODUCTION_LINE_BASE_MIN = 0;
 export const WULIN_PRODUCTION_LINE_BASE_MAX = 100;
+// 武林源不参与城市声望等级加成，始终使用独立的 0 级基础税率。
+export const WULIN_BASE_TAX_RATE = 0.15;
 export const WULIN_TAX_REDUCTION_PER_LEVEL = 0.005;
 export const WULIN_TAX_REDUCTION_TASK_LEVEL_MIN = 0;
 export const WULIN_TAX_REDUCTION_TASK_LEVEL_MAX = 20;

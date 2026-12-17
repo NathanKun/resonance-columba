@@ -14,19 +14,19 @@ import { useEffect, useMemo, useState } from "react";
 
 export interface RouteSelectionTabProps {
   active: boolean;
-  playerConfig: PlayerConfig;
   calculationPlayerConfig: PlayerConfig;
   cityGroupedExchangesAllTargetCities: CityGroupedExchanges;
 }
 
 export default function RouteSelectionTab(props: RouteSelectionTabProps) {
   /* props */
-  const { active, playerConfig, calculationPlayerConfig, cityGroupedExchangesAllTargetCities } = props;
+  const { active, calculationPlayerConfig, cityGroupedExchangesAllTargetCities } = props;
 
   /* states */
   const [selectedCityForReco, setSelectedCityForReco] = useState<CityName>("any");
 
-  const excludedCities = playerConfig.excludedCities;
+  // 使用结果快照中的排除城市，保证筛选条件与实际参与计算的数据一致
+  const excludedCities = calculationPlayerConfig.excludedCities;
   const availableCities = useMemo(
     () => CITIES.filter((city) => !excludedCities.includes(city)),
     [excludedCities],

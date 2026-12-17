@@ -1,7 +1,12 @@
 import { CITIES, CityName } from "@/data/Cities";
 import { PRODUCTS } from "@/data/Products";
 import { INITIAL_PLAYER_CONFIG } from "@/utils/player-config-utils";
-import { calculateBuyLot, calculateExchanges, getWulinBuyLotPreview } from "@/utils/route-page-utils";
+import {
+  calculateBuyLot,
+  calculateExchanges,
+  calculateOneGraphBuyCombinations,
+  getWulinBuyLotPreview,
+} from "@/utils/route-page-utils";
 import { expect, test, vi } from "vitest";
 
 test("calculateBuyLot applies the total buy-more percent and rounds to nearest integer", () => {
@@ -217,8 +222,123 @@ test("wulin tax reduction task reduces tax at 武林源", () => {
   const baseProfit = findSingleProfit(baseConfig);
   const reducedProfit = findSingleProfit(withTaxReductionLevel(10));
 
+  // 武林源 0 级基础税率为 15%，买入税 = 100 * 15% = 15
+  // 卖出到 1 级城市税率 10%，(300 - 100) * 10% = 20
+  // 利润 = (300 - 100) - 20 - 15 = 165
+  expect(baseProfit).toBe(165);
+
   // level 10 => 10 * 0.5% = 5% less buy tax on buy price 100 => +5 profit
   expect(reducedProfit - baseProfit).toBe(5);
+  expect(reducedProfit).toBe(170);
+
+  warnSpy.mockRestore();
+});
+
+test("sells to 武林源 uses 15% sell tax and is reduced only by Wulin tax reduction", () => {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const toCity: CityName = "武林源";
+  const fromCity: CityName = "修格里城";
+  const product = PRODUCTS.find(
+    (pdt) =>
+      pdt.type !== "Craft" &&
+      (pdt.buyPrices[fromCity] ?? 0) > 0 &&
+      !pdt.buyPrices[toCity] &&
+      (pdt.buyLot?.[fromCity] ?? 0) > 0,
+  )!;
+  expect(product).toBeDefined();
+
+  const prices: any = {
+    [product.name]: {
+      buy: { [fromCity]: { price: 100 } },
+      sell: { [toCity]: { price: 300 } },
+    },
+  };
+  const baseConfig = { ...INITIAL_PLAYER_CONFIG };
+  const withTaxReductionLevel = (level: number) => ({
+    ...baseConfig,
+    wulinBonus: { ...baseConfig.wulinBonus, taxReductionTaskLevel: level },
+  });
+  const findSingleProfit = (config: typeof baseConfig) =>
+    calculateExchanges(config, [fromCity], [toCity], prices).find((item) => item.product === product.name)!
+      .singleProfit;
+
+  // 起始城市 1 级普通税率 10%，武林源卖出税率 15%：
+  // 200 - 200 * 15% - 100 * 10% = 160
+  expect(findSingleProfit(baseConfig)).toBe(160);
+  // 10 级减税使武林源卖出税率从 15% 降到 10%：200 - 20 - 10 = 170
+  expect(findSingleProfit(withTaxReductionLevel(10))).toBe(170);
+
+  warnSpy.mockRestore();
+});
+
+test("蓝鹊儿在武林源的税率减免只应用一次且有效税率不为负", () => {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fromCity: CityName = "武林源";
+  const toCity: CityName = "修格里城";
+  const product = PRODUCTS.find((pdt) => pdt.name === "明前龙井")!;
+  const prices: any = {
+    [product.name]: {
+      buy: { [fromCity]: { price: 101 } },
+      sell: { [toCity]: { price: 300 } },
+    },
+  };
+  const config = {
+    ...INITIAL_PLAYER_CONFIG,
+    roles: { 蓝鹊儿: { resonance: 5 } },
+  };
+
+  const exchange = calculateExchanges(config, [fromCity], [toCity], prices).find(
+    (item) => item.product === product.name,
+  )!;
+
+  // 买入税：15% - 0.5% = 14.5%（不能再额外减一次 0.5%）
+  expect(exchange.buyTaxRate).toBeCloseTo(0.145);
+  // 卖出税：10% - 0.5% = 9.5%
+  // 利润 = (300 - 101) * (1 - 9.5%) - 101 * 14.5% = 165.45 => 165
+  expect(exchange.singleProfit).toBe(165);
+
+  warnSpy.mockRestore();
+});
+
+test("一图流使用武林源专属税率并只应用一次共鸣减免，maxRestock 限制计算结果", () => {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fromCity: CityName = "武林源";
+  const toCity: CityName = "修格里城";
+  const product = PRODUCTS.find((pdt) => pdt.name === "明前龙井")!;
+  const prices: any = {
+    [product.name]: {
+      buy: { [fromCity]: { price: 101 } },
+      sell: { [toCity]: { price: 300 } },
+    },
+  };
+  const config = INITIAL_PLAYER_CONFIG;
+  const excludedCities = CITIES.filter((city) => city !== fromCity && city !== toCity);
+
+  const combinations = calculateOneGraphBuyCombinations(
+    prices,
+    10,
+    config.bargain,
+    config.prestige,
+    { 蓝鹊儿: { resonance: 5 } },
+    config.productUnlockStatus,
+    0,
+    {},
+    config.events,
+    excludedCities,
+    config.wulinBonus,
+    2,
+  );
+  const route = combinations[fromCity][toCity];
+
+  expect(Object.keys(route).map(Number)).toEqual([0, 1, 2]);
+  // 蓝鹊儿 5 级同时使武林源嗜好品进货量 +30%：3 * 1.3 = 3.9 -> 4
+  // 单件利润：(300 - 101) * (1 - 9.5%) - 101 * 14.5% = 165.45 => 165
+  // 总利润：165 * 4 = 660
+  expect(route[0].combinations[0].buyLot).toBe(4);
+  expect(route[0].combinations[0].profit).toBe(660);
+  // 3 次进货共有 12 件可买，受 maxLot 10 限制只买 10 件
+  expect(route[2].combinations[0].buyLot).toBe(10);
+  expect(route[2].profit).toBe(1650);
 
   warnSpy.mockRestore();
 });

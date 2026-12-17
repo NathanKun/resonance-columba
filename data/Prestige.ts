@@ -1,4 +1,5 @@
 import { CityName } from "@/data/Cities";
+import { WULIN_BASE_TAX_RATE, WULIN_CITY } from "@/data/Wulin";
 import { PlayerConfigPrestige } from "@/interfaces/player-config";
 import { PrestigeConfig } from "@/interfaces/prestige";
 
@@ -19,6 +20,8 @@ export const PRESTIGES: PrestigeConfig[] = [
     specialTax: {
       七号自由港: 0.07,
       阿妮塔能源研究所: 0.07,
+      // 武林源始终按独立的基础税率计算，不随声望等级变化。
+      [WULIN_CITY]: WULIN_BASE_TAX_RATE,
     },
     extraBuy: 0,
   },

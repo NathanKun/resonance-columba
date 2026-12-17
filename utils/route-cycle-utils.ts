@@ -20,6 +20,7 @@ import {
   getWulinBuyLotModifier,
   getWulinTaxReduction,
 } from "./route-page-utils";
+import { getBaseTaxRate, getEffectiveTaxRate } from "./tax-utils";
 
 export const calculateRouteCycle = (
   prices: GetPricesProducts,
@@ -109,25 +110,19 @@ export const calculateRouteCycle = (
             continue;
           }
 
-          // get prestiged tax to buy price
-          let buyTax = buyPrestige.specialTax[fromCityMaster] ?? buyPrestige.generalTax;
-
           // get game event buy tax variation
           const eventTaxVariation = getGameEventTaxVariation(product, fromCity, playerConfigEvents);
 
-          // sum all buy tax variation
-          buyTax += eventTaxVariation;
+          // 统一计算有效买入税率，所有减免只应用一次
+          const buyTax = getEffectiveTaxRate(getBaseTaxRate(buyPrestige, fromCityMaster), {
+            eventTaxVariation,
+            wulinTaxReduction: fromCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+          });
 
-          if (fromCityMaster === WULIN_CITY) {
-            buyTax = Math.max(0, buyTax - wulinTaxReduction);
-          }
-
-          // get prestiged sell tax to profit
-          let sellTaxRate = sellPrestige.specialTax[toCityMaster] ?? sellPrestige.generalTax;
-
-          if (toCityMaster === WULIN_CITY) {
-            sellTaxRate = Math.max(0, sellTaxRate - wulinTaxReduction);
-          }
+          // 统一计算有效卖出税率
+          const sellTaxRate = getEffectiveTaxRate(getBaseTaxRate(sellPrestige, toCityMaster), {
+            wulinTaxReduction: toCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+          });
 
           let s_profit = sellPrice - buyPrice;
           s_profit -= s_profit * sellTaxRate; // Tax when selling

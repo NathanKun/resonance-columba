@@ -35,6 +35,7 @@ import {
   OnegraphPriceData,
   OnegraphPriceDataItem,
 } from "@/interfaces/route-page";
+import { getBaseTaxRate, getEffectiveTaxRate } from "@/utils/tax-utils";
 
 export const GENERAL_PROFIT_INDEX_RESTOCK_FATIGUE_CONSTANT = 33;
 
@@ -151,6 +152,7 @@ export const calculateExchanges = (
 
   const excludedCities = playerConfig.excludedCities ?? [];
   const prestige = applyFixedCityPrestige(playerConfig.prestige);
+  const wulinTaxReduction = getWulinTaxReduction(playerConfig.wulinBonus);
 
   for (const fromCity of fromCities) {
     if (excludedCities.includes(fromCity)) {
@@ -250,18 +252,15 @@ export const calculateExchanges = (
         buyPrice = buyPrice * (1 - bargain / 100);
         buyPrice = Math.round(buyPrice);
 
-        // get prestiged tax to buy price
-        let tax = buyPrestige.specialTax[fromCityMaster] ?? buyPrestige.generalTax;
-
         // get game event tax variation
         const eventTaxVariation = getGameEventTaxVariation(product, fromCity, playerConfig.events);
 
-        // sum all tax variation
-        tax += eventTaxVariation + resonanceSkillTaxCutPercent;
-
-        if (fromCityMaster === WULIN_CITY) {
-          tax = Math.max(0, tax - getWulinTaxReduction(playerConfig.wulinBonus));
-        }
+        // 统一计算有效买入税率，所有减免只应用一次
+        const tax = getEffectiveTaxRate(getBaseTaxRate(buyPrestige, fromCityMaster), {
+          eventTaxVariation,
+          resonanceSkillTaxCutPercent,
+          wulinTaxReduction: fromCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+        });
 
         // don't apply tax to buy price yet, tax should be deducted from profit later
 
@@ -326,21 +325,17 @@ export const calculateExchanges = (
         // calculate profit
         let singleProfit = sellPrice - buy.buyPrice;
 
-        // get prestiged tax to profit
-        let sellTaxRate = sellPrestige.specialTax[toCityMaster] ?? sellPrestige.generalTax;
-
-        // sum all tax variation
-        sellTaxRate += resonanceSkillTaxCutPercent;
-
-        if (toCityMaster === WULIN_CITY) {
-          sellTaxRate = Math.max(0, sellTaxRate - getWulinTaxReduction(playerConfig.wulinBonus));
-        }
+        // 统一计算有效卖出税率
+        const sellTaxRate = getEffectiveTaxRate(getBaseTaxRate(sellPrestige, toCityMaster), {
+          resonanceSkillTaxCutPercent,
+          wulinTaxReduction: toCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+        });
 
         // deduct sell tax, it applies to (sell price - buy price before buy tax)
         singleProfit -= singleProfit * sellTaxRate;
 
         // deduct buy tax from profit
-        singleProfit -= buy.buyPrice * (buy.buyTaxRate + resonanceSkillTaxCutPercent);
+        singleProfit -= buy.buyPrice * buy.buyTaxRate;
 
         // lot profit
         const lotProfit = Math.round(singleProfit * buy.buyLot);
@@ -529,6 +524,7 @@ export const calculateOneGraphBuyCombinations = (
   const start = performance.now();
 
   const effectivePrestige = applyFixedCityPrestige(prestige);
+  const wulinTaxReduction = getWulinTaxReduction(wulinBonus);
 
   const { bargainPercent, raisePercent, bargainFatigue, raiseFatigue, disabled: barginDisabled } = bargain;
 
@@ -590,18 +586,15 @@ export const calculateOneGraphBuyCombinations = (
         const bargain = barginDisabled ? 0 : (bargainPercent ?? 0);
         buyPrice = buyPrice * (1 - bargain / 100);
 
-        // get prestiged tax to buy price
-        let tax = buyPrestige.specialTax[fromCityMaster] ?? buyPrestige.generalTax;
-
         // get game event tax variation
         const eventTaxVariation = getGameEventTaxVariation(product, fromCity, playerConfigEvents);
 
-        // sum all tax variation
-        tax += eventTaxVariation + resonanceSkillTaxCutPercent;
-
-        if (fromCityMaster === WULIN_CITY) {
-          tax = Math.max(0, tax - getWulinTaxReduction(wulinBonus));
-        }
+        // 统一计算有效买入税率，所有减免只应用一次
+        const tax = getEffectiveTaxRate(getBaseTaxRate(buyPrestige, fromCityMaster), {
+          eventTaxVariation,
+          resonanceSkillTaxCutPercent,
+          wulinTaxReduction: fromCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+        });
 
         // don't apply tax to buy price yet, tax should be deducted from profit later
 
@@ -668,21 +661,17 @@ export const calculateOneGraphBuyCombinations = (
           // calculate profit
           let singleProfit = sellPrice - buyPrice;
 
-          // get prestiged tax
-          let sellTaxRate = sellPrestige.specialTax[toCityMaster] ?? sellPrestige.generalTax;
-
-          // sum all tax variation
-          sellTaxRate += resonanceSkillTaxCutPercent;
-
-          if (toCityMaster === WULIN_CITY) {
-            sellTaxRate = Math.max(0, sellTaxRate - getWulinTaxReduction(wulinBonus));
-          }
+          // 统一计算有效卖出税率
+          const sellTaxRate = getEffectiveTaxRate(getBaseTaxRate(sellPrestige, toCityMaster), {
+            resonanceSkillTaxCutPercent,
+            wulinTaxReduction: toCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
+          });
 
           // deduct sell tax, it applies to (sell price - buy price before buy tax)
           singleProfit -= singleProfit * sellTaxRate;
 
           // deduct buy tax from profit
-          singleProfit -= buyPrice * (it.buyTaxRate + resonanceSkillTaxCutPercent);
+          singleProfit -= buyPrice * it.buyTaxRate;
 
           // round
           singleProfit = Math.round(singleProfit);
