@@ -69,7 +69,9 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
       playerConfig.excludedCities,
       playerConfig.wulinBonus,
       bargainSummery,
-      routeCycleInputs,
+      routeCycleInputs.maxBargainCount,
+      routeCycleInputs.maxRaiseCount,
+      routeCycleInputs.maxRestockCount,
     ],
     200,
     active,
@@ -137,7 +139,11 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           defaultValue={0}
           type="integer"
           value={routeCycleInputs.maxBargainCount}
-          setValue={(newValue) => setRouteCycleInputs((prev) => ({ ...prev, maxBargainCount: newValue }))}
+          setValue={(newValue) =>
+            setRouteCycleInputs((prev) =>
+              prev.maxBargainCount === newValue ? prev : { ...prev, maxBargainCount: newValue },
+            )
+          }
         />
         <NumberInput
           className=""
@@ -148,7 +154,11 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           defaultValue={0}
           type="integer"
           value={routeCycleInputs.maxRaiseCount}
-          setValue={(newValue) => setRouteCycleInputs((prev) => ({ ...prev, maxRaiseCount: newValue }))}
+          setValue={(newValue) =>
+            setRouteCycleInputs((prev) =>
+              prev.maxRaiseCount === newValue ? prev : { ...prev, maxRaiseCount: newValue },
+            )
+          }
         />
         <NumberInput
           className=""
@@ -159,7 +169,11 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           defaultValue={0}
           type="integer"
           value={routeCycleInputs.maxRestockCount}
-          setValue={(newValue) => setRouteCycleInputs((prev) => ({ ...prev, maxRestockCount: newValue }))}
+          setValue={(newValue) =>
+            setRouteCycleInputs((prev) =>
+              prev.maxRestockCount === newValue ? prev : { ...prev, maxRestockCount: newValue },
+            )
+          }
         />
 
         {routeCycleV2 && routeCycleV2.length > 1 && v2Stats && (

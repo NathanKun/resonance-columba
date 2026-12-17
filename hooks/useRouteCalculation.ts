@@ -67,13 +67,14 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
       return;
     }
 
-    manualRecalculationRef.current = false;
     let cancelled = false;
 
     const timeoutId = setTimeout(() => {
       if (cancelled) {
         return;
       }
+
+      manualRecalculationRef.current = false;
 
       try {
         // all possible single product exchange routes

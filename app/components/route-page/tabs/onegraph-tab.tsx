@@ -174,6 +174,8 @@ export default function OnegraphTab(props: OnegraphTabProps) {
         goAndReturn: onegraphGoAndReturn,
         maxRestock: onegraphMaxRestock,
         cities: CITIES.filter((city) => !playerConfig.excludedCities.includes(city)),
+        bargain: playerConfig.bargain,
+        returnBargain: playerConfig.returnBargain,
       };
     },
     [
@@ -201,6 +203,8 @@ export default function OnegraphTab(props: OnegraphTabProps) {
       goAndReturn: onegraphGoAndReturn,
       maxRestock: onegraphMaxRestock,
       cities: availableCities,
+      bargain: playerConfig.bargain,
+      returnBargain: playerConfig.returnBargain,
     },
   );
 
@@ -210,6 +214,8 @@ export default function OnegraphTab(props: OnegraphTabProps) {
     goAndReturn: calculatedGoAndReturn,
     maxRestock: calculatedMaxRestock,
     cities: calculatedCities,
+    bargain: calculatedBargain,
+    returnBargain: calculatedReturnBargain,
   } = onegraphCalculation;
 
   const onegraphRecommendations = useMemo(() => {
@@ -357,6 +363,8 @@ export default function OnegraphTab(props: OnegraphTabProps) {
       stats: onegraphRecommendations[fromCity][toCity],
       playerConfig: {
         ...playerConfig,
+        bargain: calculatedBargain,
+        returnBargain: calculatedReturnBargain,
         onegraph: { ...playerConfig.onegraph, goAndReturn: calculatedGoAndReturn },
       },
       fromCity,

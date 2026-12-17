@@ -207,7 +207,7 @@ export const calculateRouteCycleV2 = (
 
               let singleProfit = raisedSellPrice - bargainedBuyPrice;
               singleProfit -= singleProfit * sellTaxRate; // Tax when selling
-              singleProfit -= buyPrice * buyTaxRate; // Cost when buying
+              singleProfit -= bargainedBuyPrice * buyTaxRate; // Cost when buying
 
               buyPosibilities.push({
                 bargainCount,

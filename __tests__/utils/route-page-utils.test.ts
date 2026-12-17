@@ -181,6 +181,14 @@ test("wulin category buy more and production line affect buy lot", () => {
   expect(findBuyLot(disabledConfig)).toBeUndefined();
   expect(getWulinBuyLotPreview(disabledConfig, product.name)).toBe(0);
 
+  // locked product => preview 0
+  const lockedConfig = { ...baseConfig, productUnlockStatus: { [product.name]: false } };
+  expect(getWulinBuyLotPreview(lockedConfig, product.name)).toBe(0);
+
+  // excluded city => preview 0
+  const excludedConfig = { ...baseConfig, excludedCities: [fromCity] };
+  expect(getWulinBuyLotPreview(excludedConfig, product.name)).toBe(0);
+
   warnSpy.mockRestore();
 });
 

@@ -93,6 +93,14 @@ export const getWulinBuyLotPreview = (playerConfig: PlayerConfig, productName: s
     return 0;
   }
 
+  if (playerConfig.productUnlockStatus?.[productName] === false) {
+    return 0;
+  }
+
+  if (playerConfig.excludedCities?.includes(WULIN_CITY)) {
+    return 0;
+  }
+
   const wulinModifier = getWulinBuyLotModifier(playerConfig.wulinBonus, productName, WULIN_CITY);
   if (wulinModifier.productionLineDisabled) {
     return 0;
