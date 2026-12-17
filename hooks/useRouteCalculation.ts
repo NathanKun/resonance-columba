@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSelectedCities from "./useSelectedCities";
 
 interface UseRouteCalculationProps {
+  active: boolean;
   playerConfig: PlayerConfig;
   prices: GetPricesProducts;
 }
@@ -19,11 +20,13 @@ interface UseRouteCalculationResult {
   switchSourceAndTargetCities: () => void;
   cityGroupedExchangesAllTargetCities: CityGroupedExchanges;
   cityGroupedExchangesSelectedTargetCities: CityGroupedExchanges;
+  calculationConfigSnapshot: PlayerConfig;
+  recalculationCount: number;
   recalculate: () => void;
 }
 
 export default function useRouteCalculation(props: UseRouteCalculationProps): UseRouteCalculationResult {
-  const { playerConfig, prices } = props;
+  const { active, playerConfig, prices } = props;
 
   /* city selects */
   const { selectedCities, setSourceCities, setTargetCities, switchSourceAndTargetCities } = useSelectedCities({
@@ -34,6 +37,7 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
   const [cityGroupedExchangesAllTargetCities, setCityGroupedExchangesAllTargetCities] = useState<CityGroupedExchanges>(
     {},
   );
+  const [calculationConfigSnapshot, setCalculationConfigSnapshot] = useState<PlayerConfig>(playerConfig);
   const [recalculationCount, setRecalculationCount] = useState(0);
   const hasCalculatedOnceRef = useRef(false);
   const manualRecalculationRef = useRef(false);
@@ -51,6 +55,11 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
       hasCalculatedOnceRef.current = false;
     }
     prevHasPriceDataRef.current = hasPriceData;
+
+    if (!active) {
+      // consuming tabs are not visible: defer calculation until they become active
+      return;
+    }
 
     const shouldCalculate = manualRecalculationRef.current || !hasCalculatedOnceRef.current;
     if (!shouldCalculate) {
@@ -76,6 +85,7 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
 
         if (!cancelled) {
           setCityGroupedExchangesAllTargetCities(results);
+          setCalculationConfigSnapshot(playerConfig);
           hasCalculatedOnceRef.current = true;
         }
       } catch (e) {
@@ -90,7 +100,7 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
       cancelled = true;
       clearTimeout(timeoutId);
     };
-  }, [playerConfig, prices, recalculationCount]);
+  }, [active, playerConfig, prices, recalculationCount]);
 
   // filter out exchanges that are not in selected source / target cities, for displaying in detailed simulation
   const cityGroupedExchangesSelectedTargetCities: CityGroupedExchanges = useMemo(() => {
@@ -115,6 +125,8 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
     switchSourceAndTargetCities,
     cityGroupedExchangesAllTargetCities,
     cityGroupedExchangesSelectedTargetCities,
+    calculationConfigSnapshot,
+    recalculationCount,
     recalculate,
   };
 }

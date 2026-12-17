@@ -1,26 +1,36 @@
 import { DependencyList, useEffect, useRef, useState } from "react";
 
-export default function useDebouncedMemo<T>(factory: () => T, deps: DependencyList, delay: number): T {
-  const [value, setValue] = useState<T>(factory);
-  const lastDepsRef = useRef<DependencyList>(deps);
+const areDepsEqual = (a: DependencyList | null, b: DependencyList): boolean => {
+  return a !== null && a.length === b.length && a.every((dep, index) => Object.is(dep, b[index]));
+};
+
+export default function useDebouncedMemo<T>(
+  factory: () => T,
+  deps: DependencyList,
+  delay: number,
+  enabled: boolean = true,
+  initialValue?: T,
+): T {
+  const [value, setValue] = useState<T>(() => (enabled ? factory() : (initialValue as T)));
+  const lastCalculatedDepsRef = useRef<DependencyList | null>(enabled ? deps : null);
 
   useEffect(() => {
-    const depsUnchanged =
-      deps.length === lastDepsRef.current.length &&
-      deps.every((dep, index) => Object.is(dep, lastDepsRef.current[index]));
+    if (!enabled) {
+      return;
+    }
 
-    if (depsUnchanged) {
+    if (areDepsEqual(lastCalculatedDepsRef.current, deps)) {
       return;
     }
 
     const timeoutId = setTimeout(() => {
-      lastDepsRef.current = deps;
+      lastCalculatedDepsRef.current = deps;
       setValue(factory());
     }, delay);
 
     return () => clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, delay]);
+  }, [enabled, ...deps, delay]);
 
   return value;
 }

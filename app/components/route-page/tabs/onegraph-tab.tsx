@@ -58,6 +58,7 @@ import OneGraphRouteDialog from "../onegraph-route-dialog";
 
 interface OnegraphTabProps {
   active: boolean;
+  recalculationCount: number;
   playerConfig: PlayerConfig;
   onPlayerConfigChange: (field: string, value: any) => void;
   onGoBargainChange: (field: string, value: number) => void;
@@ -69,7 +70,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
   const MAX_ONEGRAPH_MAX_RESTOCK_SLIDER = 20;
 
   /* props */
-  const { active, playerConfig, onPlayerConfigChange, onGoBargainChange } = props;
+  const { active, recalculationCount, playerConfig, onPlayerConfigChange, onGoBargainChange } = props;
   const {
     goAndReturn: onegraphGoAndReturn,
     maxRestock: onegraphMaxRestock,
@@ -134,45 +135,23 @@ export default function OnegraphTab(props: OnegraphTabProps) {
 
   /* onegraph route calculations */
   // no brain brute force aller-retour calculation :)
-  const onegraphBuyCombinationsGo = useDebouncedMemo(
-    () =>
-      active
-        ? calculateOneGraphBuyCombinations(
-            prices,
-            playerConfig.maxLot,
-            playerConfig.bargain,
-            playerConfig.prestige,
-            playerConfig.roles,
-            playerConfig.productUnlockStatus,
-            playerConfig.allExchangesBuyMorePercent,
-            playerConfig.productsBuyMorePercent,
-            playerConfig.events,
-            playerConfig.excludedCities,
-            playerConfig.wulinBonus,
-            onegraphMaxRestock,
-          )
-        : {},
-    [
-      active,
-      prices,
-      playerConfig.maxLot,
-      playerConfig.bargain,
-      playerConfig.prestige,
-      playerConfig.roles,
-      playerConfig.productUnlockStatus,
-      playerConfig.allExchangesBuyMorePercent,
-      playerConfig.productsBuyMorePercent,
-      playerConfig.events,
-      playerConfig.excludedCities,
-      playerConfig.wulinBonus,
-      onegraphMaxRestock,
-    ],
-    200,
-  );
-
-  const onegraphBuyCombinationsRt = useDebouncedMemo(
-    () =>
-      active && onegraphGoAndReturn
+  const onegraphCalculation = useDebouncedMemo(
+    () => {
+      const go = calculateOneGraphBuyCombinations(
+        prices,
+        playerConfig.maxLot,
+        playerConfig.bargain,
+        playerConfig.prestige,
+        playerConfig.roles,
+        playerConfig.productUnlockStatus,
+        playerConfig.allExchangesBuyMorePercent,
+        playerConfig.productsBuyMorePercent,
+        playerConfig.events,
+        playerConfig.excludedCities,
+        playerConfig.wulinBonus,
+        onegraphMaxRestock,
+      );
+      const rt = onegraphGoAndReturn
         ? calculateOneGraphBuyCombinations(
             prices,
             playerConfig.maxLot,
@@ -187,12 +166,21 @@ export default function OnegraphTab(props: OnegraphTabProps) {
             playerConfig.wulinBonus,
             onegraphMaxRestock,
           )
-        : {},
+        : {};
+
+      return {
+        go,
+        rt,
+        goAndReturn: onegraphGoAndReturn,
+        maxRestock: onegraphMaxRestock,
+        cities: CITIES.filter((city) => !playerConfig.excludedCities.includes(city)),
+      };
+    },
     [
-      active,
-      onegraphGoAndReturn,
+      recalculationCount,
       prices,
       playerConfig.maxLot,
+      playerConfig.bargain,
       playerConfig.returnBargain,
       playerConfig.prestige,
       playerConfig.roles,
@@ -203,24 +191,41 @@ export default function OnegraphTab(props: OnegraphTabProps) {
       playerConfig.excludedCities,
       playerConfig.wulinBonus,
       onegraphMaxRestock,
+      onegraphGoAndReturn,
     ],
     200,
+    active,
+    {
+      go: {},
+      rt: {},
+      goAndReturn: onegraphGoAndReturn,
+      maxRestock: onegraphMaxRestock,
+      cities: availableCities,
+    },
   );
+
+  const {
+    go: onegraphBuyCombinationsGo,
+    rt: onegraphBuyCombinationsRt,
+    goAndReturn: calculatedGoAndReturn,
+    maxRestock: calculatedMaxRestock,
+    cities: calculatedCities,
+  } = onegraphCalculation;
 
   const onegraphRecommendations = useMemo(() => {
     const results: OnegraphRecommendations = {};
     if (!active) {
       return results;
     }
-    for (const fromCity of availableCities) {
+    for (const fromCity of calculatedCities) {
       results[fromCity] = {};
-      for (const toCity of availableCities) {
+      for (const toCity of calculatedCities) {
         if (fromCity === toCity) continue;
-        let reco = getOneGraphRecommendation(onegraphMaxRestock, false, fromCity, toCity, onegraphBuyCombinationsGo);
+        let reco = getOneGraphRecommendation(calculatedMaxRestock, false, fromCity, toCity, onegraphBuyCombinationsGo);
         if (!reco || reco.length === 0) continue;
         const simpleGo = reco[0];
 
-        if (!onegraphGoAndReturn) {
+        if (!calculatedGoAndReturn) {
           results[fromCity][toCity] = {
             simpleGo,
             goAndReturn: [],
@@ -230,7 +235,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
         }
 
         reco = getOneGraphRecommendation(
-          onegraphMaxRestock,
+          calculatedMaxRestock,
           true,
           fromCity,
           toCity,
@@ -275,11 +280,11 @@ export default function OnegraphTab(props: OnegraphTabProps) {
     return results;
   }, [
     active,
-    availableCities,
+    calculatedCities,
+    calculatedGoAndReturn,
+    calculatedMaxRestock,
     onegraphBuyCombinationsGo,
     onegraphBuyCombinationsRt,
-    onegraphGoAndReturn,
-    onegraphMaxRestock,
   ]);
 
   const topProfits: OnegraphTopProfit = useMemo(() => {
@@ -298,7 +303,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
           toCity,
         });
 
-        if (!onegraphGoAndReturn || reco.goAndReturn?.length !== 2) continue;
+        if (!calculatedGoAndReturn || reco.goAndReturn?.length !== 2) continue;
         goAndReturnProfits.push({
           profit: reco.goAndReturnTotal.profit,
           profitPerFatigue: reco.goAndReturnTotal.profitPerFatigue,
@@ -344,13 +349,16 @@ export default function OnegraphTab(props: OnegraphTabProps) {
       byProfitPerFatigue,
       byGeneralProfitIndex,
     };
-  }, [onegraphGoAndReturn, onegraphRecommendations]);
+  }, [calculatedGoAndReturn, onegraphRecommendations]);
 
   /* onegraph dialog */
   const showOneGraphRouteDialog = (fromCity: CityName, toCity: CityName) => {
     setOnegraphRouteDialogData({
       stats: onegraphRecommendations[fromCity][toCity],
-      playerConfig,
+      playerConfig: {
+        ...playerConfig,
+        onegraph: { ...playerConfig.onegraph, goAndReturn: calculatedGoAndReturn },
+      },
       fromCity,
       toCity,
     });
@@ -622,13 +630,13 @@ export default function OnegraphTab(props: OnegraphTabProps) {
                 {/** header 1 - spanning 终点 cell */}
                 <TableRow>
                   <TableCell colSpan={2} rowSpan={2}></TableCell>
-                  <TableCell align="center" colSpan={availableCities.length}>
+                  <TableCell align="center" colSpan={calculatedCities.length}>
                     终点
                   </TableCell>
                 </TableRow>
                 {/** header 2 - city cells */}
                 <TableRow>
-                  {availableCities.map((city) => (
+                  {calculatedCities.map((city) => (
                     <TableCell key={`onegraph-${city}`} align="center">
                       {city}
                     </TableCell>
@@ -636,11 +644,11 @@ export default function OnegraphTab(props: OnegraphTabProps) {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {availableCities.map((fromCity, index) => (
+                {calculatedCities.map((fromCity, index) => (
                   <TableRow key={`onegraph-row-${fromCity}`}>
                     {/** spaning 起点 cell */}
                     {index === 0 && (
-                      <TableCell className="onegraph-cell-fromcity-source text-center" rowSpan={availableCities.length}>
+                      <TableCell className="onegraph-cell-fromcity-source text-center" rowSpan={calculatedCities.length}>
                         起点
                       </TableCell>
                     )}
@@ -651,7 +659,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
                     </TableCell>
 
                     {/** profit cells */}
-                    {availableCities.map((toCity) => {
+                    {calculatedCities.map((toCity) => {
                       const key = `onegraph-row-${fromCity}-cell-${toCity}`;
                       const EmptyCell = () => (
                         <TableCell key={key} align="center">
@@ -668,15 +676,15 @@ export default function OnegraphTab(props: OnegraphTabProps) {
                       }
 
                       const goAndRtStats = reco.goAndReturnTotal;
-                      const profit = onegraphGoAndReturn ? goAndRtStats.profit : reco.simpleGo.profit;
-                      const profitPerFatigue = onegraphGoAndReturn
+                      const profit = calculatedGoAndReturn ? goAndRtStats.profit : reco.simpleGo.profit;
+                      const profitPerFatigue = calculatedGoAndReturn
                         ? goAndRtStats.profitPerFatigue
                         : reco.simpleGo.profitPerFatigue;
-                      const generalProfitIndex = onegraphGoAndReturn
+                      const generalProfitIndex = calculatedGoAndReturn
                         ? goAndRtStats.generalProfitIndex
                         : reco.simpleGo.generalProfitIndex;
 
-                      const topProfitsLocal = onegraphGoAndReturn
+                      const topProfitsLocal = calculatedGoAndReturn
                         ? topProfits.byProfit.goAndReturn
                         : topProfits.byProfit.go;
                       const maxProfitOfAll = topProfitsLocal[0]?.profit ?? 0;
@@ -803,14 +811,14 @@ export default function OnegraphTab(props: OnegraphTabProps) {
               </Box>
             </ListItem>
 
-            {(onegraphGoAndReturn
+            {(calculatedGoAndReturn
               ? topProfits[onegraphListModeSortedBy].goAndReturn
               : topProfits[onegraphListModeSortedBy].go
             )
               .slice(0, 10)
               .map((item, index) => {
                 const { fromCity, toCity, reco } = item;
-                const stats = onegraphGoAndReturn ? reco.goAndReturnTotal : reco.simpleGo;
+                const stats = calculatedGoAndReturn ? reco.goAndReturnTotal : reco.simpleGo;
                 const { profit, profitPerFatigue, generalProfitIndex } = stats;
                 const displayProfit = profit > 10000 ? (profit / 10000).toFixed(0) + "万" : profit;
                 return (

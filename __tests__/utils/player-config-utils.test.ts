@@ -503,6 +503,18 @@ const invalidConfigs = [
     wulinBonus: "invalid",
   },
   {
+    wulinBonus: null,
+  },
+  {
+    wulinBonus: false,
+  },
+  {
+    wulinBonus: 0,
+  },
+  {
+    wulinBonus: "",
+  },
+  {
     wulinBonus: {
       unknown: true,
     },

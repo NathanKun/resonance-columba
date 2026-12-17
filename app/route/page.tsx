@@ -60,8 +60,10 @@ export default function RoutePage() {
     switchSourceAndTargetCities,
     cityGroupedExchangesAllTargetCities,
     cityGroupedExchangesSelectedTargetCities,
+    calculationConfigSnapshot,
+    recalculationCount,
     recalculate,
-  } = useRouteCalculation({ playerConfig, prices });
+  } = useRouteCalculation({ active: tabIndex === 2 || tabIndex === 3, playerConfig, prices });
 
   /* tracking */
   const trackTabChange = (index: number) => {
@@ -96,6 +98,7 @@ export default function RoutePage() {
       <div role="tabpanel" hidden={tabIndex !== 0}>
         <OnegraphTab
           active={tabIndex === 0}
+          recalculationCount={recalculationCount}
           playerConfig={playerConfig}
           onPlayerConfigChange={onPlayerConfigChange}
           onGoBargainChange={onGoBargainChange}
@@ -122,6 +125,7 @@ export default function RoutePage() {
         <RouteSelectionTab
           active={tabIndex === 2}
           playerConfig={playerConfig}
+          calculationPlayerConfig={calculationConfigSnapshot}
           cityGroupedExchangesAllTargetCities={cityGroupedExchangesAllTargetCities}
         />
       </div>
@@ -142,6 +146,7 @@ export default function RoutePage() {
       <div role="tabpanel" hidden={tabIndex !== 4}>
         <RouteCycleTab
           active={tabIndex === 4}
+          recalculationCount={recalculationCount}
           playerConfig={playerConfig}
           prices={prices}
           routeCycleInputs={routeCycleInputs}

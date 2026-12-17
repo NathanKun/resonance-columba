@@ -249,7 +249,7 @@ export const isValidPlayerConfig = (config: any) => {
     }
   }
 
-  if (config.wulinBonus) {
+  if (config.wulinBonus !== undefined) {
     if (!isWulinBonusConfig(config.wulinBonus)) {
       return false;
     }

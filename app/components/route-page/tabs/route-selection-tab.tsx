@@ -15,12 +15,13 @@ import { useEffect, useMemo, useState } from "react";
 export interface RouteSelectionTabProps {
   active: boolean;
   playerConfig: PlayerConfig;
+  calculationPlayerConfig: PlayerConfig;
   cityGroupedExchangesAllTargetCities: CityGroupedExchanges;
 }
 
 export default function RouteSelectionTab(props: RouteSelectionTabProps) {
   /* props */
-  const { active, playerConfig, cityGroupedExchangesAllTargetCities } = props;
+  const { active, playerConfig, calculationPlayerConfig, cityGroupedExchangesAllTargetCities } = props;
 
   /* states */
   const [selectedCityForReco, setSelectedCityForReco] = useState<CityName>("any");
@@ -49,12 +50,12 @@ export default function RouteSelectionTab(props: RouteSelectionTabProps) {
           selectedCityForReco,
           i,
           cityGroupedExchangesAllTargetCities,
-          playerConfig
+          calculationPlayerConfig
         )
       );
     }
     return results;
-  }, [active, cityGroupedExchangesAllTargetCities, playerConfig, selectedCityForReco]);
+  }, [active, calculationPlayerConfig, cityGroupedExchangesAllTargetCities, selectedCityForReco]);
 
   return (
     <>

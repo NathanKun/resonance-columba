@@ -18,6 +18,7 @@ export interface RouteCycleInputs {
 
 interface RouteCycleTabProps {
   active: boolean;
+  recalculationCount: number;
   playerConfig: PlayerConfig;
   prices: GetPricesProducts;
   routeCycleInputs: RouteCycleInputs;
@@ -25,7 +26,7 @@ interface RouteCycleTabProps {
 }
 
 export default function RouteCycleTab(props: RouteCycleTabProps) {
-  const { active, playerConfig, prices, routeCycleInputs, setRouteCycleInputs } = props;
+  const { active, recalculationCount, playerConfig, prices, routeCycleInputs, setRouteCycleInputs } = props;
 
   /* calculation */
   const bargainSummery = useMemo(
@@ -33,12 +34,8 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
     [playerConfig.roles, playerConfig.tradeLevel],
   );
 
-  const routeCycleV2 = useDebouncedMemo(
+  const routeCycleV2 = useDebouncedMemo<ReturnType<typeof calculateRouteCycleV2> | null>(
     () => {
-      if (!active) {
-        return null;
-      }
-
       try {
         return calculateRouteCycleV2(
           prices,
@@ -60,7 +57,7 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
       }
     },
     [
-      active,
+      recalculationCount,
       prices,
       playerConfig.maxLot,
       playerConfig.roles,
@@ -75,6 +72,8 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
       routeCycleInputs,
     ],
     200,
+    active,
+    null,
   );
 
   const v2Stats = useMemo(() => {
