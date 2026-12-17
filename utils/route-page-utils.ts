@@ -169,8 +169,8 @@ export const calculateExchanges = (
       continue;
     }
 
-    // get resonance skill tax cut percent of this city
-    const resonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(playerConfig.roles, fromCity);
+    // get resonance skill tax cut percent of the buying city
+    const buyResonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(playerConfig.roles, fromCity);
     const allExchangesBuyMorePercent = playerConfig.allExchangesBuyMorePercent ?? 0;
 
     const buys: Buy[] = availableProducts
@@ -258,7 +258,7 @@ export const calculateExchanges = (
         // 统一计算有效买入税率，所有减免只应用一次
         const tax = getEffectiveTaxRate(getBaseTaxRate(buyPrestige, fromCityMaster), {
           eventTaxVariation,
-          resonanceSkillTaxCutPercent,
+          resonanceSkillTaxCutPercent: buyResonanceSkillTaxCutPercent,
           wulinTaxReduction: fromCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
         });
 
@@ -290,6 +290,7 @@ export const calculateExchanges = (
         console.warn(`Prestige configurtation not found for ${toCityMaster} level ${prestige[toCityMaster]}`);
         continue;
       }
+      const sellResonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(playerConfig.roles, toCity);
 
       const oneRouteExchanges: Exchange[] = buys.flatMap((buy) => {
         const currentPriceObject = prices[buy.product]?.["sell"]?.[toCity];
@@ -327,7 +328,7 @@ export const calculateExchanges = (
 
         // 统一计算有效卖出税率
         const sellTaxRate = getEffectiveTaxRate(getBaseTaxRate(sellPrestige, toCityMaster), {
-          resonanceSkillTaxCutPercent,
+          resonanceSkillTaxCutPercent: sellResonanceSkillTaxCutPercent,
           wulinTaxReduction: toCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
         });
 
@@ -548,8 +549,8 @@ export const calculateOneGraphBuyCombinations = (
         continue;
       }
 
-      // get resonance skill tax cut percent of this city
-      const resonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(roles, fromCity);
+      // get resonance skill tax cut percent of the buying city
+      const buyResonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(roles, fromCity);
 
       // calculate buy price and buy lot
       let pdtPrices: OnegraphPriceDataItem[] = availableProducts.flatMap((product) => {
@@ -592,7 +593,7 @@ export const calculateOneGraphBuyCombinations = (
         // 统一计算有效买入税率，所有减免只应用一次
         const tax = getEffectiveTaxRate(getBaseTaxRate(buyPrestige, fromCityMaster), {
           eventTaxVariation,
-          resonanceSkillTaxCutPercent,
+          resonanceSkillTaxCutPercent: buyResonanceSkillTaxCutPercent,
           wulinTaxReduction: fromCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
         });
 
@@ -642,6 +643,7 @@ export const calculateOneGraphBuyCombinations = (
         console.warn(`Prestige configurtation not found for ${toCityMaster} level ${effectivePrestige[toCityMaster]}`);
         continue;
       }
+      const sellResonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(roles, toCity);
 
       // calculate sell price and songle profit
       pdtPrices = pdtPrices
@@ -663,7 +665,7 @@ export const calculateOneGraphBuyCombinations = (
 
           // 统一计算有效卖出税率
           const sellTaxRate = getEffectiveTaxRate(getBaseTaxRate(sellPrestige, toCityMaster), {
-            resonanceSkillTaxCutPercent,
+            resonanceSkillTaxCutPercent: sellResonanceSkillTaxCutPercent,
             wulinTaxReduction: toCityMaster === WULIN_CITY ? wulinTaxReduction : 0,
           });
 

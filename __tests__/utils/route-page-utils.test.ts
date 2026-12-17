@@ -271,7 +271,7 @@ test("sells to 武林源 uses 15% sell tax and is reduced only by Wulin tax redu
   warnSpy.mockRestore();
 });
 
-test("蓝鹊儿在武林源的税率减免只应用一次且有效税率不为负", () => {
+test("蓝鹊儿在武林源的税率减免只应用于买入税且有效税率不为负", () => {
   const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
   const fromCity: CityName = "武林源";
   const toCity: CityName = "修格里城";
@@ -293,9 +293,39 @@ test("蓝鹊儿在武林源的税率减免只应用一次且有效税率不为�
 
   // 买入税：15% - 0.5% = 14.5%（不能再额外减一次 0.5%）
   expect(exchange.buyTaxRate).toBeCloseTo(0.145);
-  // 卖出税：10% - 0.5% = 9.5%
-  // 利润 = (300 - 101) * (1 - 9.5%) - 101 * 14.5% = 165.45 => 165
-  expect(exchange.singleProfit).toBe(165);
+  // 卖出税按目的城市修格里城计算，不能再减武林源的 0.5%：
+  // 利润 = (300 - 101) * (1 - 10%) - 101 * 14.5% = 164.455 => 164
+  expect(exchange.singleProfit).toBe(164);
+
+  warnSpy.mockRestore();
+});
+
+test("卖出税使用目的城市的共鸣减税", () => {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fromCity: CityName = "武林源";
+  const toCity: CityName = "修格里城";
+  const product = PRODUCTS.find((pdt) => pdt.name === "明前龙井")!;
+  const prices: any = {
+    [product.name]: {
+      buy: { [fromCity]: { price: 101 } },
+      sell: { [toCity]: { price: 300 } },
+    },
+  };
+  const findExchange = (config: typeof INITIAL_PLAYER_CONFIG) =>
+    calculateExchanges(config, [fromCity], [toCity], prices).find((item) => item.product === product.name)!;
+
+  const baseExchange = findExchange(INITIAL_PLAYER_CONFIG);
+  const sellCutExchange = findExchange({
+    ...INITIAL_PLAYER_CONFIG,
+    roles: { 隼: { resonance: 5 } },
+  });
+
+  // 隼 5 级只降低修格里城的税率，不应影响武林源的买入税。
+  expect(baseExchange.buyTaxRate).toBeCloseTo(0.15);
+  expect(sellCutExchange.buyTaxRate).toBeCloseTo(0.15);
+  // 卖出税：10% -> 9%；利润 = (300 - 101) * 91% - 101 * 15% = 165.94 => 166
+  expect(baseExchange.singleProfit).toBe(164);
+  expect(sellCutExchange.singleProfit).toBe(166);
 
   warnSpy.mockRestore();
 });
@@ -332,13 +362,13 @@ test("一图流使用武林源专属税率并只应用一次共鸣减免，maxRe
 
   expect(Object.keys(route).map(Number)).toEqual([0, 1, 2]);
   // 蓝鹊儿 5 级同时使武林源嗜好品进货量 +30%：3 * 1.3 = 3.9 -> 4
-  // 单件利润：(300 - 101) * (1 - 9.5%) - 101 * 14.5% = 165.45 => 165
-  // 总利润：165 * 4 = 660
+  // 单件利润：(300 - 101) * (1 - 10%) - 101 * 14.5% = 164.455 => 164
+  // 总利润：164 * 4 = 656
   expect(route[0].combinations[0].buyLot).toBe(4);
-  expect(route[0].combinations[0].profit).toBe(660);
+  expect(route[0].combinations[0].profit).toBe(656);
   // 3 次进货共有 12 件可买，受 maxLot 10 限制只买 10 件
   expect(route[2].combinations[0].buyLot).toBe(10);
-  expect(route[2].profit).toBe(1650);
+  expect(route[2].profit).toBe(1640);
 
   warnSpy.mockRestore();
 });

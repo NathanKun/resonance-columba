@@ -26,18 +26,45 @@ interface UseRouteCalculationResult {
   recalculate: () => void;
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isDeepEqual = (a: unknown, b: unknown): boolean => {
+  if (Object.is(a, b)) {
+    return true;
+  }
+
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, i) => isDeepEqual(item, b[i]));
+  }
+
+  if (!isPlainObject(a) || !isPlainObject(b)) {
+    return false;
+  }
+
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) {
+    return false;
+  }
+
+  return aKeys.every(
+    (key) => Object.prototype.hasOwnProperty.call(b, key) && isDeepEqual(a[key], b[key]),
+  );
+};
+
 const hasCalculationConfigChanged = (snapshot: PlayerConfig, current: PlayerConfig): boolean => {
   return (
     snapshot.maxLot !== current.maxLot ||
-    snapshot.bargain !== current.bargain ||
-    snapshot.prestige !== current.prestige ||
-    snapshot.roles !== current.roles ||
-    snapshot.productUnlockStatus !== current.productUnlockStatus ||
-    snapshot.events !== current.events ||
-    snapshot.excludedCities !== current.excludedCities ||
-    snapshot.wulinBonus !== current.wulinBonus ||
     snapshot.allExchangesBuyMorePercent !== current.allExchangesBuyMorePercent ||
-    snapshot.productsBuyMorePercent !== current.productsBuyMorePercent
+    !isDeepEqual(snapshot.bargain, current.bargain) ||
+    !isDeepEqual(snapshot.prestige, current.prestige) ||
+    !isDeepEqual(snapshot.roles, current.roles) ||
+    !isDeepEqual(snapshot.productUnlockStatus, current.productUnlockStatus) ||
+    !isDeepEqual(snapshot.events, current.events) ||
+    !isDeepEqual(snapshot.excludedCities, current.excludedCities) ||
+    !isDeepEqual(snapshot.wulinBonus, current.wulinBonus) ||
+    !isDeepEqual(snapshot.productsBuyMorePercent, current.productsBuyMorePercent)
   );
 };
 

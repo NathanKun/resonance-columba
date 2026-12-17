@@ -1,7 +1,7 @@
 import { CITY_BELONGS_TO, CityName } from "@/data/Cities";
 import { PRODUCTS } from "@/data/Products";
 import useRouteCalculation from "@/hooks/useRouteCalculation";
-import { INITIAL_PLAYER_CONFIG } from "@/utils/player-config-utils";
+import { INITIAL_PLAYER_CONFIG, mergePlayerConfigs } from "@/utils/player-config-utils";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -42,6 +42,22 @@ test("useRouteCalculation tracks stale inputs, keeps snapshots consistent and de
   expect(result.current.isDirty).toBe(false);
   expect(result.current.calculationConfigSnapshot).toBe(INITIAL_PLAYER_CONFIG);
   expect(Object.keys(result.current.cityGroupedExchangesAllTargetCities)).toContain(fromCity);
+
+  // 重新下载/合并当前配置会重建子对象，但内容未变时不应标记为过期
+  const mergedSameConfig = mergePlayerConfigs(INITIAL_PLAYER_CONFIG);
+  expect(mergedSameConfig.bargain).not.toBe(INITIAL_PLAYER_CONFIG.bargain);
+  rerender({ active: true, config: mergedSameConfig, currentPrices: prices });
+  expect(result.current.isDirty).toBe(false);
+
+  // 嵌套配置的实际值变化仍应标记为过期
+  const nestedChangedConfig = {
+    ...INITIAL_PLAYER_CONFIG,
+    bargain: { ...INITIAL_PLAYER_CONFIG.bargain, bargainPercent: 5 },
+  };
+  rerender({ active: true, config: nestedChangedConfig, currentPrices: prices });
+  expect(result.current.isDirty).toBe(true);
+  rerender({ active: true, config: mergedSameConfig, currentPrices: prices });
+  expect(result.current.isDirty).toBe(false);
 
   // 修改与线路优选/硬核模拟无关的配置不应标记为过期
   const onlyOnegraphChanged = {

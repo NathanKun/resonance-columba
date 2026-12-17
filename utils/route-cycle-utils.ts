@@ -13,6 +13,7 @@ import {
 } from "@/interfaces/player-config";
 import { Product } from "@/interfaces/product";
 import {
+  calculateBuyLot,
   calculateGeneralProfitIndex,
   getGameEventBuyMorePercent,
   getGameEventTaxVariation,
@@ -166,10 +167,7 @@ export const calculateRouteCycle = (
               wulinModifier.categoryBuyMorePercent;
 
             const baseBuyLot = wulinModifier.baseBuyLot ?? product.buyLot![fromCity]!;
-            const buyLot = Math.min(
-              cap,
-              Math.round((baseBuyLot * (restock + 1) * (100 + totalBuyMorePercent)) / 100),
-            );
+            const buyLot = Math.min(cap, calculateBuyLot(baseBuyLot, totalBuyMorePercent) * (restock + 1));
 
             profit += pdtProfit * buyLot;
             cap -= buyLot;
