@@ -1,5 +1,9 @@
 import { PlayerConfig } from "@/interfaces/player-config";
-import { decodePlayerConfigCode, encodePlayerConfigCode } from "@/utils/player-config-code";
+import {
+  applyImportedPlayerConfig,
+  decodePlayerConfigCode,
+  encodePlayerConfigCode,
+} from "@/utils/player-config-code";
 import { Box, Button, Snackbar, Typography } from "@mui/material";
 import { useState } from "react";
 
@@ -36,7 +40,8 @@ export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps)
         throw new Error("Clipboard API unavailable");
       }
       const code = await navigator.clipboard.readText();
-      setPlayerConfig(await decodePlayerConfigCode(code));
+      const imported = await decodePlayerConfigCode(code);
+      setPlayerConfig(applyImportedPlayerConfig(imported, playerConfig));
       openSnackbar("已从剪贴板导入配置码");
     } catch (e) {
       console.error(e);

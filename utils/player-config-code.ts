@@ -61,8 +61,22 @@ const validateConfig = (parsed: unknown): PlayerConfig => {
   return merged;
 };
 
+const stripSyncId = (config: PlayerConfig): PlayerConfig => {
+  const sanitized = { ...config };
+  delete sanitized.nanoid;
+  return sanitized;
+};
+
+export const applyImportedPlayerConfig = (imported: PlayerConfig, current: PlayerConfig): PlayerConfig => {
+  const sanitized = stripSyncId(imported);
+  if (current.nanoid !== undefined) {
+    return { ...sanitized, nanoid: current.nanoid };
+  }
+  return sanitized;
+};
+
 export const encodePlayerConfigCode = async (config: PlayerConfig): Promise<string> => {
-  const bytes = new TextEncoder().encode(JSON.stringify(config));
+  const bytes = new TextEncoder().encode(JSON.stringify(stripSyncId(config)));
   const compressed = await compressBytes(bytes);
   return CODE_PREFIX + bytesToBase64Url(compressed);
 };
@@ -80,5 +94,5 @@ export const decodePlayerConfigCode = async (code: string): Promise<PlayerConfig
 
   const compressed = base64UrlToBytes(payload);
   const decompressed = await decompressBytes(compressed);
-  return validateConfig(JSON.parse(new TextDecoder().decode(decompressed)));
+  return stripSyncId(validateConfig(JSON.parse(new TextDecoder().decode(decompressed))));
 };

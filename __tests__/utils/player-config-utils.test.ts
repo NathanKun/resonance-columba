@@ -16,6 +16,11 @@ test("isValidPlayerConfig", () => {
   }
 });
 
+test("isValidPlayerConfig rejects explicit null events", () => {
+  expect(isValidPlayerConfig({ ...INITIAL_PLAYER_CONFIG, events: null })).toBe(false);
+  expect(isValidPlayerConfig({ ...INITIAL_PLAYER_CONFIG, events: { 红茶战争: null } })).toBe(false);
+});
+
 test("mergePlayerConfigs", () => {
   expect(mergePlayerConfigs(null)).toEqual(INITIAL_PLAYER_CONFIG);
   expect(mergePlayerConfigs(undefined)).toEqual(INITIAL_PLAYER_CONFIG);
