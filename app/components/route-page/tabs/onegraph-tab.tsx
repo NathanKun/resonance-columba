@@ -723,7 +723,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
                             background: onegraphCellColorDisabled
                               ? ""
                               : `linear-gradient(90deg, ${
-                                  prefersDarkMode ? "darkred" : "lightcoral"
+                                  prefersDarkMode ? "#8B0000" : "#F08080"
                                 } ${percentageToMax}%, #0000 ${percentageToMax}%)`,
                           }}
                         >
