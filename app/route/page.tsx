@@ -36,6 +36,7 @@ export default function RoutePage() {
   /* player config */
   const {
     playerConfig,
+    isPlayerConfigLoaded,
     setPlayerConfig,
     setRoleResonance,
     setProductUnlock,
@@ -54,6 +55,8 @@ export default function RoutePage() {
     }
   };
 
+  const isRouteCalculationTab = tabIndex === 2 || tabIndex === 3;
+
   /* route calculation for "route selection" tab & "detailed simulation" tab */
   const {
     selectedCities,
@@ -65,12 +68,16 @@ export default function RoutePage() {
     calculationConfigSnapshot,
     isDirty,
     recalculate,
-  } = useRouteCalculation({ active: tabIndex === 2 || tabIndex === 3, playerConfig, prices });
+  } = useRouteCalculation({ active: isPlayerConfigLoaded && isRouteCalculationTab, playerConfig, prices });
 
-  const isRouteCalculationTab = tabIndex === 2 || tabIndex === 3;
   const showRecalculateButton = tabIndex === 0 || isRouteCalculationTab || tabIndex === 4;
 
   const onRecalculateClick = () => {
+    // Do not calculate until the stored personalization config has been read.
+    if (!isPlayerConfigLoaded) {
+      return;
+    }
+
     // 只触发当前可见标签页对应的计算，避免把其它标签页标记为需要重算
     if (tabIndex === 0) {
       setOnegraphRecalculationCount((count) => count + 1);
@@ -110,6 +117,7 @@ export default function RoutePage() {
               variant={isRouteCalculationTab && isDirty ? "contained" : "outlined"}
               color={isRouteCalculationTab && isDirty ? "warning" : "primary"}
               startIcon={<RefreshIcon />}
+              disabled={!isPlayerConfigLoaded}
               onClick={onRecalculateClick}
             >
               重新计算
@@ -126,7 +134,7 @@ export default function RoutePage() {
       {/* 一图流 */}
       <div role="tabpanel" hidden={tabIndex !== 0}>
         <OnegraphTab
-          active={tabIndex === 0}
+          active={isPlayerConfigLoaded && tabIndex === 0}
           recalculationCount={onegraphRecalculationCount}
           playerConfig={playerConfig}
           onPlayerConfigChange={onPlayerConfigChange}
@@ -152,7 +160,7 @@ export default function RoutePage() {
       {/* 线路优选 */}
       <div role="tabpanel" hidden={tabIndex !== 2}>
         <RouteSelectionTab
-          active={tabIndex === 2}
+          active={isPlayerConfigLoaded && tabIndex === 2}
           calculationPlayerConfig={calculationConfigSnapshot}
           cityGroupedExchangesAllTargetCities={cityGroupedExchangesAllTargetCities}
         />
@@ -173,7 +181,7 @@ export default function RoutePage() {
       {/* 环路推荐 */}
       <div role="tabpanel" hidden={tabIndex !== 4}>
         <RouteCycleTab
-          active={tabIndex === 4}
+          active={isPlayerConfigLoaded && tabIndex === 4}
           recalculationCount={routeCycleRecalculationCount}
           playerConfig={playerConfig}
           prices={prices}

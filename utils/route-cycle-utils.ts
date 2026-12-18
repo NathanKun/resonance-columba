@@ -23,6 +23,9 @@ import {
 } from "./route-page-utils";
 import { getBaseTaxRate, getEffectiveTaxRate } from "./tax-utils";
 
+/**
+ * @deprecated 当前路线页已改用 calculateRouteCycleV2，此 v1 实现不再被应用代码调用，仅保留作历史参考。
+ */
 export const calculateRouteCycle = (
   prices: GetPricesProducts,
   maxLot: number,

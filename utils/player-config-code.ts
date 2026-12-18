@@ -1,0 +1,98 @@
+import { PlayerConfig } from "@/interfaces/player-config";
+import { isValidPlayerConfig, mergePlayerConfigs } from "@/utils/player-config-utils";
+
+const CODE_PREFIX = "COLUMBA1:";
+
+const bytesToBase64Url = (bytes: Uint8Array): string => {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    for (let j = 0; j < chunk.length; j++) {
+      binary += String.fromCharCode(chunk[j]);
+    }
+  }
+
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+};
+
+const base64UrlToBytes = (value: string): Uint8Array<ArrayBuffer> => {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+};
+
+const transformBytes = async (
+  stream: CompressionStream | DecompressionStream,
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<Uint8Array<ArrayBuffer>> => {
+  const writer = stream.writable.getWriter();
+  const [buffer] = await Promise.all([
+    new Response(stream.readable).arrayBuffer(),
+    (async () => {
+      await writer.write(bytes);
+      await writer.close();
+    })(),
+  ]);
+  return new Uint8Array(buffer);
+};
+
+const compressBytes = (bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> =>
+  transformBytes(new CompressionStream("gzip"), bytes);
+
+const decompressBytes = (bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> =>
+  transformBytes(new DecompressionStream("gzip"), bytes);
+
+const validateConfig = (parsed: unknown): PlayerConfig => {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || Object.keys(parsed).length === 0) {
+    throw new Error("player config must be a non-empty object");
+  }
+
+  const merged = mergePlayerConfigs(parsed);
+  if (!isValidPlayerConfig(merged)) {
+    throw new Error("invalid player config");
+  }
+
+  return merged;
+};
+
+const stripSyncId = (config: PlayerConfig): PlayerConfig => {
+  const sanitized = { ...config };
+  delete sanitized.nanoid;
+  return sanitized;
+};
+
+export const applyImportedPlayerConfig = (imported: PlayerConfig, current: PlayerConfig): PlayerConfig => {
+  const sanitized = stripSyncId(imported);
+  if (current.nanoid !== undefined) {
+    return { ...sanitized, nanoid: current.nanoid };
+  }
+  return sanitized;
+};
+
+export const encodePlayerConfigCode = async (config: PlayerConfig): Promise<string> => {
+  const bytes = new TextEncoder().encode(JSON.stringify(stripSyncId(config)));
+  const compressed = await compressBytes(bytes);
+  return CODE_PREFIX + bytesToBase64Url(compressed);
+};
+
+export const decodePlayerConfigCode = async (code: string): Promise<PlayerConfig> => {
+  const normalizedCode = code.trim();
+  if (!normalizedCode.startsWith(CODE_PREFIX)) {
+    throw new Error("invalid config code prefix");
+  }
+
+  const payload = normalizedCode.slice(CODE_PREFIX.length).replace(/\s+/g, "");
+  if (!payload) {
+    throw new Error("empty config code payload");
+  }
+
+  const compressed = base64UrlToBytes(payload);
+  const decompressed = await decompressBytes(compressed);
+  return stripSyncId(validateConfig(JSON.parse(new TextDecoder().decode(decompressed))));
+};

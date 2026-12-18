@@ -12,6 +12,7 @@ import BargainInputs from "../bargain-inputs";
 import BuyMoreConfig from "../buy-more-config";
 import GameEventConfigPanel from "../game-event-config-panel";
 import NumberInput from "../number-input";
+import PlayerConfigCodePanel from "../player-config-code-panel";
 import ProductUnlockSelect from "../product-unlock-select";
 import RoleSkillSelects from "../role-skill-selects";
 import SyncPlayerConfigPanel from "../sync-player-config-panel";
@@ -171,6 +172,11 @@ export default function PlayerConfigTab(props: PlayerConfigTabProps) {
           downloadPlayerConfig={downloadPlayerConfig}
           uploadPlayerConfig={uploadPlayerConfig}
         />
+      </Box>
+
+      <Box className="m-4">
+        <Typography className="p-2">导入 / 导出配置码</Typography>
+        <PlayerConfigCodePanel playerConfig={playerConfig} setPlayerConfig={setPlayerConfig} />
       </Box>
     </Paper>
   );

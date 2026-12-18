@@ -1,9 +1,11 @@
 import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
 import { PlayerConfig } from "@/interfaces/player-config";
 import { INITIAL_PLAYER_CONFIG, mergePlayerConfigs } from "@/utils/player-config-utils";
+import { useEffect, useState } from "react";
 import { useLocalStorage } from "usehooks-ts";
 
 export default function usePlayerConfig() {
+  const [isPlayerConfigLoaded, setIsPlayerConfigLoaded] = useState(false);
   const [playerConfig, setPlayerConfig] = useLocalStorage<PlayerConfig>("playerConfig", INITIAL_PLAYER_CONFIG, {
     initializeWithValue: false,
     deserializer: (value) => {
@@ -39,6 +41,11 @@ export default function usePlayerConfig() {
       }
     },
   });
+
+  // useLocalStorage reads the stored value in an effect, so mark the config as loaded after it has run.
+  useEffect(() => {
+    setIsPlayerConfigLoaded(true);
+  }, []);
 
   const setRoleResonance = (role: string, resonance: number) => {
     setPlayerConfig((oldConfig) => {
@@ -146,6 +153,7 @@ export default function usePlayerConfig() {
 
   return {
     playerConfig,
+    isPlayerConfigLoaded,
     setPlayerConfig,
     setRoleResonance,
     setProductUnlock,

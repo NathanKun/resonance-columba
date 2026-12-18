@@ -192,8 +192,13 @@ export const isValidPlayerConfig = (config: any) => {
     }
   }
 
-  if (config.events) {
-    if (!isEventConfig(config.events)) {
+  if (config.events !== undefined) {
+    if (
+      config.events === null ||
+      typeof config.events !== "object" ||
+      Array.isArray(config.events) ||
+      !isEventConfig(config.events)
+    ) {
       return false;
     }
   }
@@ -382,6 +387,10 @@ const isEventConfig = (events: any) => {
 
   for (const eventName of configEventNames) {
     const event = events[eventName];
+    if (!event || typeof event !== "object" || Array.isArray(event)) {
+      return false;
+    }
+
     if (Object.keys(event).filter((key) => !["activated"].includes(key)).length > 0) {
       return false;
     }

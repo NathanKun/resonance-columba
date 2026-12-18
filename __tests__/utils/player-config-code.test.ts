@@ -1,0 +1,52 @@
+import {
+  applyImportedPlayerConfig,
+  decodePlayerConfigCode,
+  encodePlayerConfigCode,
+} from "@/utils/player-config-code";
+import { INITIAL_PLAYER_CONFIG } from "@/utils/player-config-utils";
+import { expect, test } from "vitest";
+
+test("encodes and decodes the personalized config as a compressed code", async () => {
+  const config = {
+    ...INITIAL_PLAYER_CONFIG,
+    maxLot: 888,
+    roles: { 蓝鹊儿: { resonance: 5 } },
+  };
+  const code = await encodePlayerConfigCode(config);
+
+  expect(code.startsWith("COLUMBA1:")).toBe(true);
+  expect(code).not.toMatch(/[{}"]/);
+  await expect(decodePlayerConfigCode(`  ${code}\n`)).resolves.toEqual(config);
+});
+
+test("config codes omit the sync id and imports preserve the receiver binding", async () => {
+  const senderId = "A".repeat(21);
+  const receiverId = "B".repeat(21);
+  const code = await encodePlayerConfigCode({ ...INITIAL_PLAYER_CONFIG, nanoid: senderId });
+  const imported = await decodePlayerConfigCode(code);
+
+  expect(imported.nanoid).toBeUndefined();
+  expect(applyImportedPlayerConfig(imported, { ...INITIAL_PLAYER_CONFIG, nanoid: receiverId }).nanoid).toBe(
+    receiverId,
+  );
+  expect(applyImportedPlayerConfig(imported, INITIAL_PLAYER_CONFIG).nanoid).toBeUndefined();
+
+  // Even if a code carries an id, the receiver's binding decision wins.
+  const importedWithId = { ...INITIAL_PLAYER_CONFIG, nanoid: senderId };
+  expect(applyImportedPlayerConfig(importedWithId, { ...INITIAL_PLAYER_CONFIG, nanoid: receiverId }).nanoid).toBe(
+    receiverId,
+  );
+  expect(applyImportedPlayerConfig(importedWithId, INITIAL_PLAYER_CONFIG).nanoid).toBeUndefined();
+});
+
+test("rejects valid config codes with invalid nested config content", async () => {
+  const invalidCode = await encodePlayerConfigCode({ events: null } as any);
+
+  await expect(decodePlayerConfigCode(invalidCode)).rejects.toThrow("invalid player config");
+});
+
+test("rejects invalid config codes", async () => {
+  await expect(decodePlayerConfigCode("")).rejects.toThrow();
+  await expect(decodePlayerConfigCode("not-a-code")).rejects.toThrow();
+  await expect(decodePlayerConfigCode("COLUMBA1:!!!")).rejects.toThrow();
+});

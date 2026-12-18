@@ -1,12 +1,25 @@
 import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
 import { PlayerConfig } from "@/interfaces/player-config";
 import { ResonanceSkill } from "@/interfaces/role-skill";
+import { matchesRoleFilter, RoleFilter } from "@/utils/role-filter-utils";
 import { roleImages } from "@/utils/role-image-utils";
 import CheckBoxIcon from "@mui/icons-material/CheckBox";
-import { Avatar, Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
+import {
+  Avatar,
+  Box,
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@mui/material";
 import Image from "next/image";
 
-import type { JSX } from "react";
+import { useState, type JSX } from "react";
 
 interface RoleSkillSelectsProps {
   playerConfig: PlayerConfig;
@@ -16,6 +29,11 @@ interface RoleSkillSelectsProps {
 export default function RoleSkillSelects(props: RoleSkillSelectsProps) {
   const { playerConfig, setRoleResonance } = props;
   const { roles: playerRoles } = playerConfig;
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
+
+  const visibleRoles = Object.entries(ROLE_RESONANCE_SKILLS).filter(([role]) =>
+    matchesRoleFilter(playerRoles, role, roleFilter),
+  );
 
   const handleResonanceLevelClick = (role: string, resonance: number) => {
     setRoleResonance(role, resonance);
@@ -125,6 +143,25 @@ export default function RoleSkillSelects(props: RoleSkillSelectsProps) {
   // table of role skills per resonance level
   return (
     <Box>
+      <Box className="flex items-center gap-2 px-2 py-2">
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={roleFilter}
+          aria-label="乘员共振筛选"
+          onChange={(_event, value: RoleFilter | null) => {
+            if (value !== null) {
+              setRoleFilter(value);
+            }
+          }}
+        >
+          <ToggleButton value="all">全部</ToggleButton>
+          <ToggleButton value="filled">已填写</ToggleButton>
+          <ToggleButton value="unfilled">未填写</ToggleButton>
+          <ToggleButton value="buyMore">进货加成</ToggleButton>
+          <ToggleButton value="bargain">议价加成</ToggleButton>
+        </ToggleButtonGroup>
+      </Box>
       <TableContainer className="w-full bg-white dark:bg-gray-800 max-w-6xl mx-auto">
         <Table>
           <TableHead>
@@ -139,7 +176,7 @@ export default function RoleSkillSelects(props: RoleSkillSelectsProps) {
           </TableHead>
 
           <TableBody>
-            {Object.entries(ROLE_RESONANCE_SKILLS).map(([role, resonanceSkills]) => (
+            {visibleRoles.map(([role, resonanceSkills]) => (
               <TableRow key={`role-${role}`}>
                 <TableCell scope="row" className="max-sm:p-1">
                   <Avatar className="mx-auto" alt={role}>
