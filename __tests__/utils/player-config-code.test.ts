@@ -45,6 +45,20 @@ test("rejects valid config codes with invalid nested config content", async () =
   await expect(decodePlayerConfigCode(invalidCode)).rejects.toThrow("invalid player config");
 });
 
+test("ignores roles removed from the current data package", async () => {
+  const config = {
+    ...INITIAL_PLAYER_CONFIG,
+    roles: {
+      叶珏: { resonance: 5 },
+      已移除角色: { resonance: 4 },
+    },
+  };
+  const code = await encodePlayerConfigCode(config);
+  const decoded = await decodePlayerConfigCode(code);
+
+  expect(decoded.roles).toEqual({ 叶珏: { resonance: 5 } });
+});
+
 test("rejects invalid config codes", async () => {
   await expect(decodePlayerConfigCode("")).rejects.toThrow();
   await expect(decodePlayerConfigCode("not-a-code")).rejects.toThrow();

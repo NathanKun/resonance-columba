@@ -261,6 +261,18 @@ export default function OnegraphTab(props: OnegraphTabProps) {
           goAndRtFatigue,
           goAndRtRestockCount,
         );
+        const goAndRtJiaoziProfit = goAndReturn.reduce((acc, cur) => acc + cur.jiaoziProfit, 0);
+        const goAndRtIronProfit = goAndReturn.reduce((acc, cur) => acc + cur.ironProfit, 0);
+        const goAndRtJiaoziEfficiency = calculateGeneralProfitIndex(
+          goAndRtJiaoziProfit,
+          goAndRtFatigue,
+          goAndRtRestockCount,
+        );
+        const goAndRtIronEfficiency = calculateGeneralProfitIndex(
+          goAndRtIronProfit,
+          goAndRtFatigue,
+          goAndRtRestockCount,
+        );
 
         const goAndReturnTotal: OnegraphBuyCombinationStats = {
           combinations: [], // dummy prop
@@ -269,6 +281,10 @@ export default function OnegraphTab(props: OnegraphTabProps) {
           fatigue: goAndRtFatigue,
           profitPerFatigue: goAndRtProfitPerFatigue,
           generalProfitIndex: goAndRtGeneralProfitIndex,
+          jiaoziProfit: goAndRtJiaoziProfit,
+          ironProfit: goAndRtIronProfit,
+          jiaoziEfficiency: goAndRtJiaoziEfficiency,
+          ironEfficiency: goAndRtIronEfficiency,
           usedLot: -1, // dummy prop
           lastNotWastingRestock: -1, // dummy prop
         };

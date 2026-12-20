@@ -4,6 +4,7 @@ import { INITIAL_PLAYER_CONFIG } from "@/utils/player-config-utils";
 import {
   calculateBuyLot,
   calculateExchanges,
+  calculateGeneralProfitIndex,
   calculateOneGraphBuyCombinations,
   getWulinBuyLotPreview,
 } from "@/utils/route-page-utils";
@@ -369,6 +370,19 @@ test("一图流使用武林源专属税率并只应用一次共鸣减免，maxRe
   // 3 次进货共有 12 件可买，受 maxLot 10 限制只买 10 件
   expect(route[2].combinations[0].buyLot).toBe(10);
   expect(route[2].profit).toBe(1640);
+  // 武林源买入与修格里城卖出均按铁盟币口径，分别统计双方净收支。
+  // 单件交子：-101 * 1.145 = -115.645 -> -116；4 件 = -464。
+  // 单件铁盟币：300 - (300 - 101) * 10% = 280.1 -> 280；4 件 = 1120。
+  expect(route[0].jiaoziProfit).toBe(-464);
+  expect(route[0].ironProfit).toBe(1120);
+  expect(route[0].jiaoziEfficiency).toBe(
+    calculateGeneralProfitIndex(route[0].jiaoziProfit, route[0].fatigue, route[0].restock),
+  );
+  expect(route[0].ironEfficiency).toBe(
+    calculateGeneralProfitIndex(route[0].ironProfit, route[0].fatigue, route[0].restock),
+  );
+  expect(route[2].jiaoziProfit).toBe(-1160);
+  expect(route[2].ironProfit).toBe(2800);
 
   warnSpy.mockRestore();
 });

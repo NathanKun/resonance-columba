@@ -3,6 +3,7 @@ import { PlayerConfig } from "@/interfaces/player-config";
 import { getBargainSummary } from "@/utils/bargain-utils";
 import { calculateRouteCycleV2 } from "@/utils/route-cycle-utils-v2";
 import { calculateGeneralProfitIndex } from "@/utils/route-page-utils";
+import { convertToJiaoziDisplayValue, isWulinRoute } from "@/utils/wulin-currency-utils";
 import RouteOutlinedIcon from "@mui/icons-material/RouteOutlined";
 import { Box, Typography } from "@mui/material";
 import Paper from "@mui/material/Paper";
@@ -92,6 +93,11 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
     const totalRaise = routeCycleV2.reduce((acc, route) => acc + route.graphItem.raiseCount, 0);
     const profitPerFatigue = Math.round(totalProfit / totalFatigue);
     const generalProfitIndex = calculateGeneralProfitIndex(totalProfit, totalFatigue, totalRestock);
+    const totalJiaoziProfit = routeCycleV2.reduce((acc, route) => acc + route.graphItem.jiaoziProfit, 0);
+    const totalIronProfit = routeCycleV2.reduce((acc, route) => acc + route.graphItem.ironProfit, 0);
+    const jiaoziEfficiency = calculateGeneralProfitIndex(totalJiaoziProfit, totalFatigue, totalRestock);
+    const ironEfficiency = calculateGeneralProfitIndex(totalIronProfit, totalFatigue, totalRestock);
+    const hasWulin = routeCycleV2.some((route) => isWulinRoute(route.fromCity, route.toCity));
 
     return {
       cities,
@@ -102,6 +108,11 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
       totalRaise,
       profitPerFatigue,
       generalProfitIndex,
+      totalJiaoziProfit,
+      totalIronProfit,
+      jiaoziEfficiency,
+      ironEfficiency,
+      hasWulin,
     };
   }, [routeCycleV2]);
 
@@ -193,6 +204,25 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
             <Typography>期望总疲劳：{nb(v2Stats.totalFatigue)}</Typography>
             <Typography>单位疲劳利润：{v2Stats.profitPerFatigue}</Typography>
             <Typography>综合参考利润：{v2Stats.generalProfitIndex}</Typography>
+            {v2Stats.hasWulin && (
+              <>
+                <Typography sx={{ whiteSpace: "pre-wrap" }}>
+                  {`交子利润（以铁盟币计）：${v2Stats.totalJiaoziProfit}\t（以交子计）：${convertToJiaoziDisplayValue(
+                    v2Stats.totalJiaoziProfit,
+                  )}`}
+                </Typography>
+                <Typography sx={{ whiteSpace: "pre-wrap" }}>
+                  {`交子综合效率（以铁盟币计）：${v2Stats.jiaoziEfficiency}\t（以交子计）：${convertToJiaoziDisplayValue(
+                    v2Stats.jiaoziEfficiency,
+                  )}`}
+                </Typography>
+                <Typography>铁盟币利润：{v2Stats.totalIronProfit}</Typography>
+                <Typography>铁盟币综合效率：{v2Stats.ironEfficiency}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  以交子计按 1 交子 = 20 铁盟币折算并四舍五入取整，不影响原净收支计算。
+                </Typography>
+              </>
+            )}
             <Typography>总进货书需求：{v2Stats.totalRestock}</Typography>
             {/* <Typography>总砍价次数：{v2Stats.totalBargain}</Typography>
             <Typography>总抬价次数：{v2Stats.totalRaise}</Typography> */}
@@ -212,6 +242,10 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
                 totalFatigue,
                 bargainExpectedRate,
                 raiseExpectedRate,
+                jiaoziProfit,
+                ironProfit,
+                jiaoziEfficiency,
+                ironEfficiency,
               } = graphItem;
 
               return (
@@ -226,6 +260,22 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
                   </Typography>
                   <Typography>单位疲劳利润：{profitPerFatigue}</Typography>
                   <Typography>综合参考利润：{generalProfitIndex}</Typography>
+                  {isWulinRoute(fromCity, toCity) && (
+                    <>
+                      <Typography sx={{ whiteSpace: "pre-wrap" }}>
+                        {`交子利润（以铁盟币计）：${jiaoziProfit}\t（以交子计）：${convertToJiaoziDisplayValue(
+                          jiaoziProfit,
+                        )}`}
+                      </Typography>
+                      <Typography sx={{ whiteSpace: "pre-wrap" }}>
+                        {`交子综合效率（以铁盟币计）：${jiaoziEfficiency}\t（以交子计）：${convertToJiaoziDisplayValue(
+                          jiaoziEfficiency,
+                        )}`}
+                      </Typography>
+                      <Typography>铁盟币利润：{ironProfit}</Typography>
+                      <Typography>铁盟币综合效率：{ironEfficiency}</Typography>
+                    </>
+                  )}
                   <Typography>进货次数：{restock}</Typography>
                   <Typography>
                     砍价次数：{bargainCount} (疲劳：{nb(bargainTotalFagigue)}) (期望: {nb(bargainExpectedRate * 100)}%)
@@ -249,7 +299,7 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
       </Paper>
 
       {/* display bargain summery */}
-      <Paper>
+      <Paper className="p-6 max-sm:px-0 max-w-4xl mx-auto my-4 w-full box-border">
         <Typography>个性化设置议价总结</Typography>
         <Typography>砍价率：{bargainSummery?.bargainRate}</Typography>
         <Typography>抬价率：{bargainSummery?.raiseRate}</Typography>

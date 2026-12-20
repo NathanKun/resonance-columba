@@ -70,6 +70,8 @@ export interface OnegraphPriceDataItem {
   buyTaxRate: number;
   sellPrice: number;
   singleProfit: number;
+  jiaoziProfit: number;
+  ironProfit: number;
 }
 
 export interface OnegraphBuyCombination {
@@ -77,6 +79,8 @@ export interface OnegraphBuyCombination {
   buyLot: number;
   name: string;
   profit: number;
+  jiaoziProfit: number;
+  ironProfit: number;
 }
 
 export interface OnegraphBuyCombinationStats {
@@ -86,6 +90,10 @@ export interface OnegraphBuyCombinationStats {
   fatigue: number;
   profitPerFatigue: number;
   generalProfitIndex: number;
+  jiaoziProfit: number;
+  ironProfit: number;
+  jiaoziEfficiency: number;
+  ironEfficiency: number;
   usedLot: number;
   lastNotWastingRestock: number; // if not wasting, this equals to restock, otherwise it is the last restock count that is not wasting
 }
