@@ -1,7 +1,7 @@
 import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
 import { PlayerConfigRoles } from "@/interfaces/player-config";
 
-export type RoleFilter = "all" | "filled" | "unfilled" | "buyMore" | "bargain";
+export type RoleFilter = "all" | "filled" | "unfilled" | "buyMore" | "bargain" | "taxCut";
 
 const hasNonZeroValue = (value: unknown): boolean => {
   if (typeof value === "number") {
@@ -13,7 +13,7 @@ const hasNonZeroValue = (value: unknown): boolean => {
   return Object.values(value).some(hasNonZeroValue);
 };
 
-const hasRoleSkill = (role: string, skillType: "buyMore" | "bargain"): boolean => {
+const hasRoleSkill = (role: string, skillType: "buyMore" | "bargain" | "taxCut"): boolean => {
   return Object.values(ROLE_RESONANCE_SKILLS[role] ?? {}).some((skill) => hasNonZeroValue(skill?.[skillType]));
 };
 
@@ -22,7 +22,7 @@ export const matchesRoleFilter = (roles: PlayerConfigRoles, role: string, filter
     return true;
   }
 
-  if (filter === "buyMore" || filter === "bargain") {
+  if (filter === "buyMore" || filter === "bargain" || filter === "taxCut") {
     return hasRoleSkill(role, filter);
   }
 

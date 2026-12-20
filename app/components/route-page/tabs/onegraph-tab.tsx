@@ -12,6 +12,7 @@ import {
   calculateOneGraphBuyCombinations,
   getOneGraphRecommendation,
 } from "@/utils/route-page-utils";
+import { getOnegraphTableCities, isRouteMatchingCityFilter } from "@/utils/onegraph-filter-utils";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowLeftIcon from "@mui/icons-material/ArrowLeft";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
@@ -50,6 +51,7 @@ import { sendGTMEvent } from "@next/third-parties/google";
 import { useContext, useMemo, useState } from "react";
 import useDebouncedMemo from "@/hooks/useDebouncedMemo";
 import { PriceContext } from "../../../price-provider";
+import MultipleSelect from "../../prices-table/multiple-select";
 import StatedIconButton from "../StatedIconButton";
 import BargainInputs from "../bargain-inputs";
 import NumberInput from "../number-input";
@@ -132,6 +134,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
   const [onegraphListModeSortedBy, setOnegraphListModeSortedBy] = useState<
     "byProfit" | "byProfitPerFatigue" | "byGeneralProfitIndex"
   >("byProfit");
+  const [onegraphCityFilter, setOnegraphCityFilter] = useState<CityName[]>([]);
 
   /* onegraph route calculations */
   // no brain brute force aller-retour calculation :)
@@ -217,6 +220,9 @@ export default function OnegraphTab(props: OnegraphTabProps) {
     bargain: calculatedBargain,
     returnBargain: calculatedReturnBargain,
   } = onegraphCalculation;
+
+  const activeCityFilter = onegraphCityFilter.filter((city) => calculatedCities.includes(city));
+  const tableCities = getOnegraphTableCities(calculatedCities, activeCityFilter);
 
   const onegraphRecommendations = useMemo(() => {
     const results: OnegraphRecommendations = {};
@@ -570,6 +576,19 @@ export default function OnegraphTab(props: OnegraphTabProps) {
       ) : null}
 
       <Paper className="w-full shadow-xl rounded-lg backdrop-blur-lg max-w-[95rem] mx-auto my-4 dark:bg-neutral-900 ">
+        <Box className="flex flex-wrap items-center justify-center gap-2 px-2 py-2">
+          <MultipleSelect
+            label="城市筛选"
+            name="onegraphCityFilter"
+            allOptions={calculatedCities}
+            selectedOptions={activeCityFilter}
+            handleChange={(selected: CityName[]) => setOnegraphCityFilter(selected)}
+          />
+          <Typography variant="body2" color="text.secondary">
+            表格选择至少 2 个城市时仅显示所选城市；排序列表仅显示包含所选城市的路线。
+          </Typography>
+        </Box>
+
         {/* display mode toggle & disable cell color btn */}
         <Box className="flex justify-between items-center">
           <ToggleButtonGroup
@@ -654,13 +673,13 @@ export default function OnegraphTab(props: OnegraphTabProps) {
                 {/** header 1 - spanning 终点 cell */}
                 <TableRow>
                   <TableCell colSpan={2} rowSpan={2}></TableCell>
-                  <TableCell align="center" colSpan={calculatedCities.length}>
+                  <TableCell align="center" colSpan={tableCities.length}>
                     终点
                   </TableCell>
                 </TableRow>
                 {/** header 2 - city cells */}
                 <TableRow>
-                  {calculatedCities.map((city) => (
+                  {tableCities.map((city) => (
                     <TableCell key={`onegraph-${city}`} align="center">
                       {city}
                     </TableCell>
@@ -668,11 +687,11 @@ export default function OnegraphTab(props: OnegraphTabProps) {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {calculatedCities.map((fromCity, index) => (
+                {tableCities.map((fromCity, index) => (
                   <TableRow key={`onegraph-row-${fromCity}`}>
                     {/** spaning 起点 cell */}
                     {index === 0 && (
-                      <TableCell className="onegraph-cell-fromcity-source text-center" rowSpan={calculatedCities.length}>
+                      <TableCell className="onegraph-cell-fromcity-source text-center" rowSpan={tableCities.length}>
                         起点
                       </TableCell>
                     )}
@@ -683,7 +702,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
                     </TableCell>
 
                     {/** profit cells */}
-                    {calculatedCities.map((toCity) => {
+                    {tableCities.map((toCity) => {
                       const key = `onegraph-row-${fromCity}-cell-${toCity}`;
                       const EmptyCell = () => (
                         <TableCell key={key} align="center">
@@ -693,7 +712,6 @@ export default function OnegraphTab(props: OnegraphTabProps) {
                       if (fromCity === toCity) {
                         return EmptyCell();
                       }
-
                       const reco = onegraphRecommendations[fromCity]?.[toCity];
                       if (!reco) {
                         return EmptyCell();
@@ -839,6 +857,7 @@ export default function OnegraphTab(props: OnegraphTabProps) {
               ? topProfits[onegraphListModeSortedBy].goAndReturn
               : topProfits[onegraphListModeSortedBy].go
             )
+              .filter((item) => isRouteMatchingCityFilter(item.fromCity, item.toCity, activeCityFilter))
               .slice(0, 10)
               .map((item, index) => {
                 const { fromCity, toCity, reco } = item;

@@ -160,6 +160,7 @@ export default function RoleSkillSelects(props: RoleSkillSelectsProps) {
           <ToggleButton value="unfilled">未填写</ToggleButton>
           <ToggleButton value="buyMore">进货加成</ToggleButton>
           <ToggleButton value="bargain">议价加成</ToggleButton>
+          <ToggleButton value="taxCut">税率</ToggleButton>
         </ToggleButtonGroup>
       </Box>
       <TableContainer className="w-full bg-white dark:bg-gray-800 max-w-6xl mx-auto">
