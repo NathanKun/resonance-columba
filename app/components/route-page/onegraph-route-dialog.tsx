@@ -168,12 +168,6 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
         </DialogTitle>
         <DialogContent>
           <Box className="m-8">
-            {showWulinCurrency && (
-              <DialogContentText>
-                交子/铁盟币利润分别统计武林源与普通城市交易的净收支；以交子计按 1 交子 = 20
-                铁盟币显示并四舍五入取整；综合效率 = 利润 / (疲劳 + 进货次数 × 33)。
-              </DialogContentText>
-            )}
             <DialogContentText>利润：{goDisplayData.profit}</DialogContentText>
             <DialogContentText>进货书需求：{goDisplayData.restockCount}</DialogContentText>
             {goDisplayData.isWastingRestock && (

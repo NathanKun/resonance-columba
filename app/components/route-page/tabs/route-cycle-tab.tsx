@@ -218,9 +218,6 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
                 </Typography>
                 <Typography>铁盟币利润：{v2Stats.totalIronProfit}</Typography>
                 <Typography>铁盟币综合效率：{v2Stats.ironEfficiency}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  以交子计按 1 交子 = 20 铁盟币折算并四舍五入取整，不影响原净收支计算。
-                </Typography>
               </>
             )}
             <Typography>总进货书需求：{v2Stats.totalRestock}</Typography>
