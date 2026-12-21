@@ -1,8 +1,9 @@
 "use client";
 
 import { FORMULAS } from "@/data/Formulas";
-// import usePlayerConfig from "@/hooks/usePlayerConfig";
+import usePlayerConfig from "@/hooks/usePlayerConfig";
 import { FormulaProduce, PriceItem, PriceItemCache } from "@/interfaces/formula-page";
+import { findBestSellPrice } from "@/utils/formula-utils";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Box, Typography } from "@mui/material";
 import Accordion from "@mui/material/Accordion";
@@ -18,9 +19,10 @@ import SellInfo from "../components/formula-page/sell-info";
 import { PriceContext } from "../price-provider";
 
 export default function FormulaPage() {
-  // const playerConfig = usePlayerConfig();
+  const { playerConfig } = usePlayerConfig();
   const { prices } = useContext(PriceContext);
   const formulas = FORMULAS;
+  const { excludedCities } = playerConfig;
 
   const sellPrices: PriceItemCache = {};
   const buyPrices: PriceItemCache = {};
@@ -60,30 +62,11 @@ export default function FormulaPage() {
       return sellPrices[product];
     }
 
-    const sell = prices[product]?.sell;
-    if (!sell) {
-      return null;
+    const best = findBestSellPrice(prices[product]?.sell, excludedCities);
+    if (best) {
+      sellPrices[product] = best;
     }
-
-    const sellableCities = Object.keys(sell);
-    let sellCity = sellableCities[0];
-    let sellVariation = 0;
-    const sellPrice = sellableCities.reduce((acc, city) => {
-      const { price, variation } = sell[city];
-      if (price && price > acc) {
-        sellCity = city;
-        sellVariation = variation;
-        return price;
-      }
-      return acc;
-    }, 0);
-
-    sellPrices[product] = {
-      price: sellPrice,
-      city: sellCity,
-      variation: sellVariation,
-    };
-    return sellPrices[product];
+    return best;
   };
 
   const getVariationColor = (variation: number): VariationColor => {

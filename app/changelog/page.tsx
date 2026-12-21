@@ -1,5 +1,10 @@
 const UPDATES: { date: string; title?: string; items: string[] }[] = [
   {
+    date: "2026-12-21",
+    title: "功能更新",
+    items: ["制造页的最优卖出城市遵循个性化设置中的「排除城市」，被排除的城市不再参与最优城市选择。"],
+  },
+  {
     date: "2026-12-18",
     title: "修复",
     items: [
