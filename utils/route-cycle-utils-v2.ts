@@ -26,6 +26,7 @@ import {
   getWulinTaxReduction,
 } from "./route-page-utils";
 import { getBaseTaxRate, getEffectiveTaxRate } from "./tax-utils";
+import { calculateCurrencyCashflows } from "./wulin-currency-utils";
 
 interface Buy {
   pdtName: string;
@@ -49,6 +50,10 @@ interface GraphItem {
   profit: number;
   profitPerFatigue: number;
   generalProfitIndex: number;
+  jiaoziProfit: number;
+  ironProfit: number;
+  jiaoziEfficiency: number;
+  ironEfficiency: number;
 
   buys: Buy[];
 }
@@ -63,6 +68,8 @@ interface SingleProductBuyPossibility {
   bargainCount: number;
   raiseCount: number;
   profit: number;
+  jiaoziProfit: number;
+  ironProfit: number;
 }
 
 interface Route {
@@ -204,10 +211,20 @@ export const calculateRouteCycleV2 = (
               singleProfit -= singleProfit * sellTaxRate; // Tax when selling
               singleProfit -= bargainedBuyPrice * buyTaxRate; // Cost when buying
 
+              const currencyCashflows = calculateCurrencyCashflows({
+                fromCity,
+                toCity,
+                buyPrice: bargainedBuyPrice,
+                sellPrice: raisedSellPrice,
+                buyTaxRate,
+                sellTaxRate,
+              });
+
               buyPosibilities.push({
                 bargainCount,
                 raiseCount,
                 profit: singleProfit,
+                ...currencyCashflows,
               });
             }
           }
@@ -223,6 +240,8 @@ export const calculateRouteCycleV2 = (
       ): {
         buys: Buy[];
         profit: number;
+        jiaoziProfit: number;
+        ironProfit: number;
       } => {
         const productsBuyPossibility: { product: Product; buy: SingleProductBuyPossibility }[] = [];
         for (const pdtName in productsBuyPossibilities) {
@@ -242,6 +261,8 @@ export const calculateRouteCycleV2 = (
         productsBuyPossibility.sort((a, b) => b.buy.profit - a.buy.profit);
 
         let profit = 0;
+        let jiaoziProfit = 0;
+        let ironProfit = 0;
         let cap = maxLot;
         const buys: Buy[] = [];
         for (const productBuyPossibility of productsBuyPossibility) {
@@ -276,6 +297,8 @@ export const calculateRouteCycleV2 = (
           const buyLot = Math.min(cap, calculateBuyLot(baseBuyLot, totalBuyMorePercent) * (restock + 1));
 
           profit += pdtProfit * buyLot;
+          jiaoziProfit += buy.jiaoziProfit * buyLot;
+          ironProfit += buy.ironProfit * buyLot;
           cap -= buyLot;
           buys.push({
             pdtName: product.name,
@@ -286,7 +309,12 @@ export const calculateRouteCycleV2 = (
           }
         }
 
-        return { profit: Math.round(profit), buys };
+        return {
+          profit: Math.round(profit),
+          jiaoziProfit: Math.round(jiaoziProfit),
+          ironProfit: Math.round(ironProfit),
+          buys,
+        };
       };
 
       // run the doBuy function for each restock, bargain, raise count combination
@@ -295,7 +323,7 @@ export const calculateRouteCycleV2 = (
       for (let restock = 0; restock <= maxRestockCount; restock++) {
         for (let bargainCount = 0; bargainCount <= maxBargainCount; bargainCount++) {
           for (let raiseCount = 0; raiseCount <= maxRaiseCount; raiseCount++) {
-            const { profit, buys } = doBuy(restock, bargainCount, raiseCount);
+            const { profit, jiaoziProfit, ironProfit, buys } = doBuy(restock, bargainCount, raiseCount);
             // const bargainTotalFagigue = bargainCount * bargainOnceFatigue;
             // const raiseTotalFatigue = raiseCount * raiseOnceFatigue;
             const bargainTotalFagigue = bargainResults[bargainCount].expectedFatigue;
@@ -306,6 +334,10 @@ export const calculateRouteCycleV2 = (
             const profitPerFatigue = totalFatigue > 0 ? Math.round(profit / totalFatigue) : 0;
             const generalProfitIndex =
               totalFatigue > 0 ? calculateGeneralProfitIndex(profit, totalFatigue, restock) : 0;
+            const jiaoziEfficiency =
+              totalFatigue > 0 ? calculateGeneralProfitIndex(jiaoziProfit, totalFatigue, restock) : 0;
+            const ironEfficiency =
+              totalFatigue > 0 ? calculateGeneralProfitIndex(ironProfit, totalFatigue, restock) : 0;
 
             possibleGraphItems.push({
               restock,
@@ -320,6 +352,10 @@ export const calculateRouteCycleV2 = (
               profit,
               profitPerFatigue,
               generalProfitIndex,
+              jiaoziProfit,
+              ironProfit,
+              jiaoziEfficiency,
+              ironEfficiency,
               buys,
               weight: -1,
             });

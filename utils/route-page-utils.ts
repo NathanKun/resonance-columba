@@ -36,6 +36,7 @@ import {
   OnegraphPriceDataItem,
 } from "@/interfaces/route-page";
 import { getBaseTaxRate, getEffectiveTaxRate } from "@/utils/tax-utils";
+import { calculateCurrencyCashflows } from "@/utils/wulin-currency-utils";
 
 export const GENERAL_PROFIT_INDEX_RESTOCK_FATIGUE_CONSTANT = 33;
 
@@ -633,6 +634,8 @@ export const calculateOneGraphBuyCombinations = (
             sellPrice: -1,
             singleProfit: -1,
             buyTaxRate: tax,
+            jiaoziProfit: 0,
+            ironProfit: 0,
           },
         ];
       }, []);
@@ -683,11 +686,22 @@ export const calculateOneGraphBuyCombinations = (
             return [];
           }
 
+          const currencyCashflows = calculateCurrencyCashflows({
+            fromCity,
+            toCity,
+            buyPrice,
+            sellPrice,
+            buyTaxRate: it.buyTaxRate,
+            sellTaxRate,
+          });
+
           return [
             {
               ...it,
               sellPrice,
               singleProfit,
+              jiaoziProfit: Math.round(currencyCashflows.jiaoziProfit),
+              ironProfit: Math.round(currencyCashflows.ironProfit),
             },
           ];
         }, [])
@@ -720,6 +734,8 @@ export const calculateOneGraphBuyCombinations = (
             buyLot,
             name: pdt.name,
             profit: pdt.singleProfit * buyLot,
+            jiaoziProfit: pdt.jiaoziProfit * buyLot,
+            ironProfit: pdt.ironProfit * buyLot,
             availableLot,
           });
           productIndex++;
@@ -729,6 +745,8 @@ export const calculateOneGraphBuyCombinations = (
         buyCombinations[fromCity][toCity] = buyCombinations[fromCity][toCity] ?? {};
 
         const totalProfit = buyCombination.reduce((acc, it) => acc + it.profit, 0);
+        const totalJiaoziProfit = buyCombination.reduce((acc, it) => acc + it.jiaoziProfit, 0);
+        const totalIronProfit = buyCombination.reduce((acc, it) => acc + it.ironProfit, 0);
         let fatigue = findFatigue(fromCity, toCity, roles) ?? 0;
         if (!barginDisabled) {
           fatigue += bargainFatigue + raiseFatigue;
@@ -750,6 +768,8 @@ export const calculateOneGraphBuyCombinations = (
         }
 
         const generalProfitIndex = calculateGeneralProfitIndex(totalProfit, fatigue, restock);
+        const jiaoziEfficiency = calculateGeneralProfitIndex(totalJiaoziProfit, fatigue, restock);
+        const ironEfficiency = calculateGeneralProfitIndex(totalIronProfit, fatigue, restock);
 
         buyCombinations[fromCity][toCity][restock] = {
           combinations: buyCombination,
@@ -758,6 +778,10 @@ export const calculateOneGraphBuyCombinations = (
           fatigue,
           profitPerFatigue: Math.round(totalProfit / fatigue),
           generalProfitIndex,
+          jiaoziProfit: totalJiaoziProfit,
+          ironProfit: totalIronProfit,
+          jiaoziEfficiency,
+          ironEfficiency,
           usedLot,
           lastNotWastingRestock,
         };

@@ -204,6 +204,10 @@ export default function RoutePage() {
               交易所结算页面所展示的利润是不含买入税与卖出时的利润税的，而算法计算的利润是税后的，所以模拟的利润会稍低于交易所显示的利润。
             </Typography>
             <Typography className="py-1">综合参考利润算法为：总利润 / (总疲劳消耗 + 总票数 * 33)</Typography>
+            <Typography className="py-1">
+              包含武林源的路线：交子/铁盟币利润分别统计武林源与普通城市交易的净收支；以交子计按 1 交子 = 20
+              铁盟币折算显示并四舍五入取整，不影响原净收支计算；综合效率 = 利润 / (疲劳 + 进货次数 × 33)。
+            </Typography>
           </div>
         </div>
       </div>

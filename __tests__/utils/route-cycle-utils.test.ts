@@ -1,6 +1,7 @@
 import { CityName } from "@/data/Cities";
 import { PRODUCTS } from "@/data/Products";
 import { getBargainSummary } from "@/utils/bargain-utils";
+import { calculateGeneralProfitIndex } from "@/utils/route-page-utils";
 import { calculateRouteCycleV2 } from "@/utils/route-cycle-utils-v2";
 import { INITIAL_PLAYER_CONFIG } from "@/utils/player-config-utils";
 import { afterEach, expect, test, vi } from "vitest";
@@ -48,4 +49,16 @@ test("环路推荐 v2 的卖出税使用目的城市的共鸣减税", () => {
   // 隼 5 级：(300 - 100) * 91% - 100 * 15% = 167，167 * 3 = 501
   expect(baseEdge.graphItem.profit).toBe(495);
   expect(sellCutEdge.graphItem.profit).toBe(501);
+  // 交子净收支：-100 * (1 + 15%) * 3 = -345。
+  // 铁盟币净收入：基础 280 * 3 = 840；隼5减税后 282 * 3 = 846。
+  expect(baseEdge.graphItem.jiaoziProfit).toBe(-345);
+  expect(baseEdge.graphItem.ironProfit).toBe(840);
+  expect(sellCutEdge.graphItem.jiaoziProfit).toBe(-345);
+  expect(sellCutEdge.graphItem.ironProfit).toBe(846);
+  expect(baseEdge.graphItem.jiaoziEfficiency).toBe(
+    calculateGeneralProfitIndex(baseEdge.graphItem.jiaoziProfit, baseEdge.graphItem.totalFatigue, baseEdge.graphItem.restock),
+  );
+  expect(baseEdge.graphItem.ironEfficiency).toBe(
+    calculateGeneralProfitIndex(baseEdge.graphItem.ironProfit, baseEdge.graphItem.totalFatigue, baseEdge.graphItem.restock),
+  );
 });

@@ -20,9 +20,9 @@ test("role fill filters treat resonance 0 and unset roles as unfilled", () => {
   expect(matchesRoleFilter(roles, unsetRole, "unfilled")).toBe(true);
 });
 
-test("role skill filters find roles with buy-more or bargain skills", () => {
+test("role skill filters find roles with buy-more, bargain, or tax-cut skills", () => {
   const entries = Object.entries(ROLE_RESONANCE_SKILLS);
-  const hasSkill = (levels: (typeof entries)[number][1], type: "buyMore" | "bargain") =>
+  const hasSkill = (levels: (typeof entries)[number][1], type: "buyMore" | "bargain" | "taxCut") =>
     Object.values(levels).some((skill) => {
       const value = skill?.[type];
       return value && Object.keys(value).length > 0;
@@ -34,9 +34,13 @@ test("role skill filters find roles with buy-more or bargain skills", () => {
   const bargainOnly = entries.find(
     ([, levels]) => hasSkill(levels, "bargain") && !hasSkill(levels, "buyMore"),
   )![0];
+  const taxCutRole = entries.find(([, levels]) => hasSkill(levels, "taxCut"))![0];
+  const noTaxCutRole = entries.find(([, levels]) => !hasSkill(levels, "taxCut"))![0];
 
   expect(matchesRoleFilter({}, buyMoreOnly, "buyMore")).toBe(true);
   expect(matchesRoleFilter({}, buyMoreOnly, "bargain")).toBe(false);
   expect(matchesRoleFilter({}, bargainOnly, "bargain")).toBe(true);
   expect(matchesRoleFilter({}, bargainOnly, "buyMore")).toBe(false);
+  expect(matchesRoleFilter({}, taxCutRole, "taxCut")).toBe(true);
+  expect(matchesRoleFilter({}, noTaxCutRole, "taxCut")).toBe(false);
 });

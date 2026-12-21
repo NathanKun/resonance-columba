@@ -1,3 +1,4 @@
+import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
 import { PlayerConfig } from "@/interfaces/player-config";
 import { isValidPlayerConfig, mergePlayerConfigs } from "@/utils/player-config-utils";
 
@@ -48,12 +49,26 @@ const compressBytes = (bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<Array
 const decompressBytes = (bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> =>
   transformBytes(new DecompressionStream("gzip"), bytes);
 
+const removeUnknownRoles = (config: Record<string, unknown>): Record<string, unknown> => {
+  const rawRoles = config.roles;
+  if (!rawRoles || typeof rawRoles !== "object" || Array.isArray(rawRoles)) {
+    return config;
+  }
+
+  const roles = Object.fromEntries(
+    Object.entries(rawRoles as Record<string, unknown>).filter(([role]) =>
+      Object.prototype.hasOwnProperty.call(ROLE_RESONANCE_SKILLS, role),
+    ),
+  );
+  return { ...config, roles };
+};
+
 const validateConfig = (parsed: unknown): PlayerConfig => {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || Object.keys(parsed).length === 0) {
     throw new Error("player config must be a non-empty object");
   }
 
-  const merged = mergePlayerConfigs(parsed);
+  const merged = mergePlayerConfigs(removeUnknownRoles(parsed as Record<string, unknown>));
   if (!isValidPlayerConfig(merged)) {
     throw new Error("invalid player config");
   }

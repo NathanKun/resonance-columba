@@ -1,6 +1,7 @@
 import { CityName } from "@/data/Cities";
 import { PRODUCTS } from "@/data/Products";
 import { OneGraphRouteDialogProps, OnegraphBuyCombinationStats } from "@/interfaces/route-page";
+import { convertToJiaoziDisplayValue, isWulinRoute } from "@/utils/wulin-currency-utils";
 import RouteOutlinedIcon from "@mui/icons-material/RouteOutlined";
 import { Box, Chip } from "@mui/material";
 import Button from "@mui/material/Button";
@@ -20,6 +21,10 @@ interface DisplayData {
   usedLot: number;
   restockCount: number;
   generalProfitIndex: number;
+  jiaoziProfit: number;
+  ironProfit: number;
+  jiaoziEfficiency: number;
+  ironEfficiency: number;
   isWastingRestock: boolean;
   lastNotWastingRestock: number;
 }
@@ -78,6 +83,10 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
       fatigue: stats.fatigue,
       profitPerFatigue: stats.profitPerFatigue,
       generalProfitIndex: stats.generalProfitIndex,
+      jiaoziProfit: stats.jiaoziProfit,
+      ironProfit: stats.ironProfit,
+      jiaoziEfficiency: stats.jiaoziEfficiency,
+      ironEfficiency: stats.ironEfficiency,
       buyProducts,
       profitOrder,
       usedLot: stats.usedLot,
@@ -93,15 +102,59 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
     if (!goAndReturn) {
       return undefined;
     }
-    const { profit, fatigue, profitPerFatigue, generalProfitIndex, restock } = goAndReturnTotalData;
+    const {
+      profit,
+      fatigue,
+      profitPerFatigue,
+      generalProfitIndex,
+      jiaoziProfit,
+      ironProfit,
+      jiaoziEfficiency,
+      ironEfficiency,
+      restock,
+    } = goAndReturnTotalData;
     return {
       profit,
       fatigue,
       profitPerFatigue,
       generalProfitIndex,
+      jiaoziProfit,
+      ironProfit,
+      jiaoziEfficiency,
+      ironEfficiency,
       restockCount: restock,
     };
   })();
+  const showWulinCurrency = isWulinRoute(fromCity, toCity);
+
+  const renderCurrencyStats = (
+    displayData: Pick<DisplayData, "jiaoziProfit" | "ironProfit" | "jiaoziEfficiency" | "ironEfficiency">,
+    prefix = "",
+  ) => {
+    if (!showWulinCurrency) {
+      return null;
+    }
+    return (
+      <>
+        <DialogContentText sx={{ whiteSpace: "pre-wrap" }}>
+          {`${prefix}交子利润（以铁盟币计）：${displayData.jiaoziProfit}\t（以交子计）：${convertToJiaoziDisplayValue(
+            displayData.jiaoziProfit,
+          )}`}
+        </DialogContentText>
+        <DialogContentText sx={{ whiteSpace: "pre-wrap" }}>
+          {`${prefix}交子综合效率（以铁盟币计）：${displayData.jiaoziEfficiency}\t（以交子计）：${convertToJiaoziDisplayValue(
+            displayData.jiaoziEfficiency,
+          )}`}
+        </DialogContentText>
+        <DialogContentText>
+          {prefix}铁盟币利润：{displayData.ironProfit}
+        </DialogContentText>
+        <DialogContentText>
+          {prefix}铁盟币综合效率：{displayData.ironEfficiency}
+        </DialogContentText>
+      </>
+    );
+  };
 
   const handleClose = () => {
     setOpen(false);
@@ -133,6 +186,7 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
             {goDisplayData.restockCount > 0 && (
               <DialogContentText>综合参考利润：{goDisplayData.generalProfitIndex}</DialogContentText>
             )}
+            {renderCurrencyStats(goDisplayData)}
           </Box>
           {goAndReturn && returnDisplayData && (
             <>
@@ -156,6 +210,7 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
                 {returnDisplayData.restockCount > 0 && (
                   <DialogContentText>回程综合参考利润：{returnDisplayData.generalProfitIndex}</DialogContentText>
                 )}
+                {renderCurrencyStats(returnDisplayData, "回程")}
               </Box>
               <Box className="m-8">
                 <DialogContentText>总利润：{totalDisplayData!.profit}</DialogContentText>
@@ -174,6 +229,7 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
                     {totalDisplayData!.generalProfitIndex}
                   </DialogContentText>
                 )}
+                {renderCurrencyStats(totalDisplayData!, "总")}
               </Box>
             </>
           )}
