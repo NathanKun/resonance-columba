@@ -11,7 +11,8 @@
     "lint": "next lint",
     "test": "vitest",
     "updatedata": "pnpm i resonance-data-columba@latest && pnpm prune",
-    "download-assets": "ts-node ./scripts/download-assets.ts"
+    "download-assets": "ts-node ./scripts/download-assets.ts",
+    "build-role-sprite": "ts-node ./scripts/build-role-head-sprite.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -54,6 +55,7 @@
     "@vitejs/plugin-react": "^5.1.2",
     "jsdom": "^27.3.0",
     "serwist": "^9.2.3",
+    "sharp": "0.34.5",
     "ts-node": "^10.9.2",
     "turbo": "^2.6.3",
     "vitest": "^4.0.16",

@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from "next";
 import { env } from "process";
 import MuiThemeProvider from "./components/MuiThemeProvider";
 import Header from "./components/header/header";
+import ServiceWorkerRegister from "./components/service-worker-register";
 import "./globals.css";
 import PriceProvider from "./price-provider";
 
@@ -83,6 +84,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </PriceProvider>
           </AppRouterCacheProvider>
         </StyledEngineProvider>
+        <ServiceWorkerRegister />
       </body>
       <GoogleTagManager gtmId={env.NEXT_PUBLIC_GOOGLE_TAG_MANAGER!} />
     </html>

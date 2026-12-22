@@ -47,6 +47,14 @@ Node.js 18
 而所有其他分支的代码会自动部署到使用`vercel.app`域名的预览环境。  
 Vercel Functions(APIs)已配置了使用位于香港的服务器。
 
+##### CDN 请求数
+
+Vercel 免费版每月只含 1M CDN 请求，每个到达 CDN 的请求（包括 304）都算一次，新增功能时请注意：
+
+- 站内 `<Link>` 一律加 `prefetch={false}`，否则链接每次出现在屏幕上都会触发 5 个预取请求。
+- 成组的小图合并成雪碧图。修改 `public/roles/head` 后运行 `pnpm build-role-sprite`。
+- 不要在 Service Worker（`app/sw.ts`）中预缓存文件；`public` 下的新文件需在 `next.config.mjs` 的 `headers` 中设置缓存时间。
+
 #### Firebase Cloud Firestore
 数据库使用的是Firebase Cloud Firestore，不需要手动部署。  
 网站的所有预览环境和生产环境连接的同一个数据库，其中生产环境使用`columba`集合，所有预览环境共同使用`columba-dev`集合。  
