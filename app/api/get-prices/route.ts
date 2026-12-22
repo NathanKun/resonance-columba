@@ -1,10 +1,13 @@
 import { getColumbaCol, isFirebaseConfigured } from "@/firebase/app";
 import { GetPricesProducts, LbGetPricesProducts } from "@/interfaces/get-prices";
+import { getPricesMaxAge } from "@/utils/price-api-cache";
 import { lowBandwidthResponse } from "@/utils/price-api-compressor";
 import { convertFirebaseDataToGetPricesData } from "@/utils/price-api-utils";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 90;
+
+const CDN_MAX_AGE = 60;
 
 const UPSTREAM_PRICE_API = "https://www.resonance-columba.com/api/get-prices";
 const UPSTREAM_HOST = new URL(UPSTREAM_PRICE_API).hostname.replace(/^www\./i, "");
@@ -44,9 +47,9 @@ const buildResponse = (data: LbGetPricesProducts) => {
     status: 200,
     headers: {
       "Content-Type": "application/json",
-      "Cache-Control": `public, s-max-age=${revalidate}`,
-      "CDN-Cache-Control": `public, s-max-age=${revalidate}, stale-while-revalidate=0`,
-      "Vercel-CDN-Cache-Control": `public, s-max-age=${revalidate}, stale-while-revalidate=0`,
+      // Browsers keep polling, but their HTTP cache answers until new prices are expected.
+      "Cache-Control": `public, max-age=${getPricesMaxAge(data)}`,
+      "Vercel-CDN-Cache-Control": `public, s-maxage=${CDN_MAX_AGE}`,
     },
   });
 };

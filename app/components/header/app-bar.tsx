@@ -51,7 +51,15 @@ export default function HeaderAppBar() {
               <LogoSvgIcon />
             </Typography>
 
-            <MuiLink href="/route" variant="h6" underline="none" component={Link} noWrap className="mr-4 ">
+            <MuiLink
+              href="/route"
+              variant="h6"
+              underline="none"
+              component={Link}
+              prefetch={false}
+              noWrap
+              className="mr-4 "
+            >
               科伦巴商会
             </MuiLink>
 

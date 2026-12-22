@@ -2,10 +2,8 @@ import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
 import { PlayerConfig } from "@/interfaces/player-config";
 import { ResonanceSkill } from "@/interfaces/role-skill";
 import { matchesRoleFilter, RoleFilter } from "@/utils/role-filter-utils";
-import { roleImages } from "@/utils/role-image-utils";
 import CheckBoxIcon from "@mui/icons-material/CheckBox";
 import {
-  Avatar,
   Box,
   Button,
   Table,
@@ -17,9 +15,8 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@mui/material";
-import Image from "next/image";
-
 import { useState, type JSX } from "react";
+import RoleAvatar from "./role-avatar";
 
 interface RoleSkillSelectsProps {
   playerConfig: PlayerConfig;
@@ -180,13 +177,7 @@ export default function RoleSkillSelects(props: RoleSkillSelectsProps) {
             {visibleRoles.map(([role, resonanceSkills]) => (
               <TableRow key={`role-${role}`}>
                 <TableCell scope="row" className="max-sm:p-1">
-                  <Avatar className="mx-auto" alt={role}>
-                    {roleImages[role] ? (
-                      <Image src={roleImages[role]} alt={role} width={40} height={40} />
-                    ) : (
-                      <span>{role.slice(0, 1)}</span>
-                    )}
-                  </Avatar>
+                  <RoleAvatar role={role} />
                   <span className="mx-auto block text-center pt-2">{role}</span>
                 </TableCell>
                 <TableCell scope="row" className="max-sm:p-1">
