@@ -64,3 +64,15 @@ test("rejects invalid config codes", async () => {
   await expect(decodePlayerConfigCode("not-a-code")).rejects.toThrow();
   await expect(decodePlayerConfigCode("COLUMBA1:!!!")).rejects.toThrow();
 });
+
+test("rejects truncated config codes with a friendly error", async () => {
+  const code = await encodePlayerConfigCode({ ...INITIAL_PLAYER_CONFIG, maxLot: 888 });
+  const truncated = code.slice(0, Math.floor(code.length * 0.8));
+
+  // A truncated base64 payload still decodes to bytes, so the failure must
+  // surface as one friendly error instead of a raw zlib "unexpected end of file".
+  await expect(decodePlayerConfigCode(truncated)).rejects.toThrow("config code is corrupted or truncated");
+  await expect(decodePlayerConfigCode(code.slice(0, code.length - 1))).rejects.toThrow(
+    "config code is corrupted or truncated",
+  );
+});
