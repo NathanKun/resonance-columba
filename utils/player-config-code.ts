@@ -107,7 +107,18 @@ export const decodePlayerConfigCode = async (code: string): Promise<PlayerConfig
     throw new Error("empty config code payload");
   }
 
-  const compressed = base64UrlToBytes(payload);
-  const decompressed = await decompressBytes(compressed);
-  return stripSyncId(validateConfig(JSON.parse(new TextDecoder().decode(decompressed))));
+  // atob throws InvalidCharacterError on non-base64 characters, and gzip
+  // decompression fails with "unexpected end of file" when the code was
+  // truncated in transit; surface both as one friendly, actionable error.
+  let parsed: unknown;
+  try {
+    const compressed = base64UrlToBytes(payload);
+    const decompressed = new TextDecoder().decode(await decompressBytes(compressed));
+    parsed = JSON.parse(decompressed);
+  } catch (e) {
+    console.error(e);
+    throw new Error("config code is corrupted or truncated");
+  }
+
+  return stripSyncId(validateConfig(parsed));
 };
