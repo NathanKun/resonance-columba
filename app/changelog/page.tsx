@@ -1,5 +1,12 @@
 const UPDATES: { date: string; title?: string; items: string[] }[] = [
   {
+    date: "2026-12-23",
+    title: "修复",
+    items: [
+      "配置码导入对截断或损坏的配置码给出明确提示（配置码不完整或已损坏），不再出现底层的 unexpected end of file 错误；导入失败提示按原因区分。",
+    ],
+  },
+  {
     date: "2026-12-22",
     title: "性能优化",
     items: ["大幅减少打开页面时的网络请求：合并乘员头像、优化静态资源与行情数据的缓存。行情数据的更新频率不变。"],

@@ -34,6 +34,20 @@ export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps)
     }
   };
 
+  const friendlyImportError = (e: unknown): string => {
+    const message = e instanceof Error ? e.message : String(e);
+    if (message.includes("prefix") || message.includes("empty config code")) {
+      return "导入失败：剪贴板中不是有效的配置码";
+    }
+    if (message.includes("corrupted or truncated")) {
+      return "导入失败：配置码不完整或已损坏，请重新复制完整的配置码";
+    }
+    if (message.includes("invalid player config") || message.includes("non-empty object")) {
+      return "导入失败：配置码内容无效";
+    }
+    return "导入失败，请检查剪贴板中的配置码";
+  };
+
   const handleImport = async () => {
     try {
       if (!navigator.clipboard) {
@@ -45,7 +59,7 @@ export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps)
       openSnackbar("已从剪贴板导入配置码");
     } catch (e) {
       console.error(e);
-      openSnackbar("导入失败，请检查剪贴板中的配置码");
+      openSnackbar(friendlyImportError(e));
     }
   };
 
