@@ -91,8 +91,8 @@ importers:
         specifier: 19.2.3
         version: 19.2.3(react@19.2.3)
       resonance-data-columba:
-        specifier: ^1.3.586
-        version: 1.3.586
+        specifier: ^1.3.587
+        version: 1.3.587
       tailwindcss:
         specifier: 3.4.17
         version: 3.4.17(ts-node@10.9.2(@types/node@22.14.1)(typescript@5.9.3))
@@ -3834,8 +3834,8 @@ packages:
     resolution: {integrity: sha512-U7WjGVG9sH8tvjW5SmGbQuui75FiyjAX72HX15DwBBwF9dNiQZRQAg9nnPhYy+TUnE0+VcrttuvNI8oSxZcocA==}
     hasBin: true
 
-  resonance-data-columba@1.3.586:
-    resolution: {integrity: sha512-K4gV4Cy9nigW7yUM7XAsFaVp6/evrJnS2PQZr3sBMztB3jPrCGduCwYp9OZjEf7H2Fg3JFMA234Sac92Ego26w==}
+  resonance-data-columba@1.3.587:
+    resolution: {integrity: sha512-V3vw/zFMZSXNuIYjfLAI3+znr7yZ184BNaCkSplc0f0DsNNbRTMuNknNr7j1KIz0XWJK+hyNjaDqGEoFyWJalA==}
 
   retry-request@7.0.2:
     resolution: {integrity: sha512-dUOvLMJ0/JJYEn8NrpOaGNE7X3vpI5XlZS/u0ANjqtcZVKnIxP7IgCFwrKTxENw29emmwug53awKtaMm4i9g5w==}
@@ -8715,7 +8715,7 @@ snapshots:
       path-parse: 1.0.7
       supports-preserve-symlinks-flag: 1.0.0
 
-  resonance-data-columba@1.3.586:
+  resonance-data-columba@1.3.587:
     dependencies:
       '@tsuk1ko/rsns-unpack': 2.1.4
     transitivePeerDependencies:
