@@ -163,9 +163,14 @@ export const simulateBargain = (
   }
 
   // remove duplicated combinations
-  bargainResults = bargainResults.filter((combination, index) => {
+  const seenCombinations = new Set<string>();
+  bargainResults = bargainResults.filter((combination) => {
     const combinationStr = combination.join("");
-    return bargainResults.findIndex((c) => c.join("") === combinationStr) === index;
+    if (seenCombinations.has(combinationStr)) {
+      return false;
+    }
+    seenCombinations.add(combinationStr);
+    return true;
   });
 
   // calculate probability, bargain rate and fatigue for each combination

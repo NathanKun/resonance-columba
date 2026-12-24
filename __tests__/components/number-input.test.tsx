@@ -37,6 +37,25 @@ function Harness() {
   );
 }
 
+function MinHarness() {
+  const [value, setValue] = useState(100);
+  return (
+    <div>
+      <NumberInput
+        label="货舱大小"
+        value={value}
+        min={100}
+        max={3000}
+        step={1}
+        defaultValue={500}
+        type="integer"
+        setValue={setValue}
+      />
+      <div data-testid="min-committed">{value}</div>
+    </div>
+  );
+}
+
 test("typing without blur keeps the draft uncommitted", () => {
   const { getAllByRole, getByTestId } = render(<Harness />);
   const [bargainInput] = getAllByRole("spinbutton");
@@ -125,4 +144,27 @@ test("auto-commit skips empty drafts while clearing the field", () => {
 
   // an empty draft must not snap to the default value while editing
   expect(getByTestId("committed").textContent).toBe("3-3");
+});
+
+test("does not clamp a focused draft below min while the user is still typing", () => {
+  vi.useFakeTimers();
+  const { getByRole, getByTestId } = render(<MinHarness />);
+  const input = getByRole("spinbutton") as HTMLInputElement;
+
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: "1" } });
+  act(() => {
+    vi.advanceTimersByTime(700);
+  });
+
+  // the unfinished "1" must keep waiting instead of being rewritten to 100
+  expect(input.value).toBe("1");
+  expect(getByTestId("min-committed").textContent).toBe("100");
+
+  // continue typing "200" after the pause -> "1200"
+  fireEvent.change(input, { target: { value: "1200" } });
+  act(() => {
+    vi.advanceTimersByTime(700);
+  });
+  expect(getByTestId("min-committed").textContent).toBe("1200");
 });

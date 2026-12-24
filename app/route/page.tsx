@@ -78,8 +78,8 @@ export default function RoutePage() {
       return;
     }
 
-    // NumberInput only writes the typed value back on blur; commit any pending
-    // draft first so the recalculation uses the value the user just typed.
+    // NumberInput may still hold an uncommitted draft (e.g. inside the
+    // auto-commit delay); blur first so recalculation uses the latest value.
     if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
       document.activeElement.blur();
     }

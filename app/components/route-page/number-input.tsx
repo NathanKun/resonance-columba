@@ -153,6 +153,12 @@ export default function NumberInput(props: Props) {
     if (typeof normalized !== "number" || isNaN(normalized)) {
       return;
     }
+    // Do not rewrite an unfinished draft that is still below the minimum while
+    // the user is typing (e.g. typing "1" on the way to "1200" for a min=100
+    // field); leave it for blur or Enter.
+    if (focused && normalized < min) {
+      return;
+    }
 
     const autoCommitTimer = setTimeout(() => {
       // normalized is a valid number here, so constrain it inline (no undefined case)
