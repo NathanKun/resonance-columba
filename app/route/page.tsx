@@ -78,6 +78,12 @@ export default function RoutePage() {
       return;
     }
 
+    // NumberInput may still hold an uncommitted draft (e.g. inside the
+    // auto-commit delay); blur first so recalculation uses the latest value.
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+      document.activeElement.blur();
+    }
+
     // 只触发当前可见标签页对应的计算，避免把其它标签页标记为需要重算
     if (tabIndex === 0) {
       setOnegraphRecalculationCount((count) => count + 1);

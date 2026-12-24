@@ -126,6 +126,7 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
     };
   })();
   const showWulinCurrency = isWulinRoute(fromCity, toCity);
+  const goPrefix = goAndReturn ? "去程" : "";
 
   const renderCurrencyStats = (
     displayData: Pick<DisplayData, "jiaoziProfit" | "ironProfit" | "jiaoziEfficiency" | "ironEfficiency">,
@@ -168,8 +169,8 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
         </DialogTitle>
         <DialogContent>
           <Box className="m-8">
-            <DialogContentText>利润：{goDisplayData.profit}</DialogContentText>
-            <DialogContentText>进货书需求：{goDisplayData.restockCount}</DialogContentText>
+            <DialogContentText>{goPrefix}利润：{goDisplayData.profit}</DialogContentText>
+            <DialogContentText>{goPrefix}进货书需求：{goDisplayData.restockCount}</DialogContentText>
             {goDisplayData.isWastingRestock && (
               <DialogContentText className="text-red-500">
                 进货过多！会浪费进货书。使用超过{goDisplayData.lastNotWastingRestock}本进货书后不会再产生收益。
@@ -179,14 +180,16 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
             <DialogContentText>产品利润顺位：{goDisplayData.profitOrder}</DialogContentText>
             <DialogContentText>所需舱位：{goDisplayData.usedLot}</DialogContentText>
             <DialogContentText>
-              疲劳：{goDisplayData.fatigue}
+              {goPrefix}疲劳：{goDisplayData.fatigue}
               {bargainFatigueTotalGo > 0 ? ` (议价占${bargainFatigueTotalGo})` : ""}
             </DialogContentText>
-            <DialogContentText>利润/疲劳：{goDisplayData.profitPerFatigue}</DialogContentText>
+            <DialogContentText>{goPrefix}利润/疲劳：{goDisplayData.profitPerFatigue}</DialogContentText>
             {goDisplayData.restockCount > 0 && (
-              <DialogContentText>综合参考利润：{goDisplayData.generalProfitIndex}</DialogContentText>
+              <DialogContentText>
+                {goPrefix}综合参考利润：{goDisplayData.generalProfitIndex}
+              </DialogContentText>
             )}
-            {renderCurrencyStats(goDisplayData)}
+            {!goAndReturn && renderCurrencyStats(goDisplayData)}
           </Box>
           {goAndReturn && returnDisplayData && (
             <>
@@ -210,7 +213,6 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
                 {returnDisplayData.restockCount > 0 && (
                   <DialogContentText>回程综合参考利润：{returnDisplayData.generalProfitIndex}</DialogContentText>
                 )}
-                {renderCurrencyStats(returnDisplayData, "回程")}
               </Box>
               <Box className="m-8">
                 <DialogContentText>总利润：{totalDisplayData!.profit}</DialogContentText>

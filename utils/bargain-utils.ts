@@ -8,10 +8,11 @@
 // 2. bargain / raise success rate
 //    base success rate: 67%
 //    each city prestige level increase 0.5% success rate
-//    each successful bargain / raise decrease 10% success rate
+//    success rate follows the game's lookup table indexed by prior successes: 67% -> 57% -> 47%, staying at 47% afterwards
 //    role resonance skill bargain.firstTrySuccessRate applies only to the first attempt, even if that attempt fails
 //    role resonance skill bargain.afterFailedSuccessRate can increase success rate by it's value, it is activated after any failed bargain, until next successful bargain
 //    role resonance skill bargain.firstTrySuccessRate and bargain.afterFailedSuccessRate can both be active in the same calculation
+//    the total success rate is clamped to at most 100%
 // 3. bargain / raise raise rate
 //    base bargain rate is 3%
 //    base raise rate is 2%
@@ -42,6 +43,44 @@ export interface BargainSummary {
   skillFirstTrySuccessRate: number;
   skillAfterFailedSuccessRate: number;
 }
+
+export interface BargainAttemptRateParams {
+  prestigeLevel: number;
+  skillSuccessRate: number;
+  firstTrySuccessRate: number;
+  afterFailedSuccessRate: number;
+}
+
+/**
+ * Success rate of a single bargain/raise attempt, mirroring the game logic
+ * (UITradeController.ShowBargainOrRiseTips + UITradeDataModel.ConfirmBargain):
+ * - the base rate comes from a lookup table indexed by prior successes: 67% -> 57% -> 47%, staying at 47% afterwards
+ * - afterFailedSuccessRate activates on any failed attempt and is cleared by the next success
+ * - firstTrySuccessRate applies only before the first attempt (b_num == 0)
+ * - the total is clamped to at most 100%
+ */
+export const getBargainAttemptSuccessRate = (
+  previousAttempts: boolean[],
+  params: BargainAttemptRateParams
+): number => {
+  const successCount = previousAttempts.filter((success) => success).length;
+  const lastSuccessIndex = previousAttempts.lastIndexOf(true);
+  const lastFailureIndex = previousAttempts.lastIndexOf(false);
+  const afterFailedActive = lastFailureIndex !== -1 && lastFailureIndex > lastSuccessIndex;
+
+  let successRate = 67;
+  successRate += params.prestigeLevel * 0.5;
+  successRate += params.skillSuccessRate;
+  if (previousAttempts.length === 0) {
+    successRate += params.firstTrySuccessRate;
+  }
+  if (afterFailedActive) {
+    successRate += params.afterFailedSuccessRate;
+  }
+  successRate -= Math.min(successCount, 2) * 10;
+
+  return Math.min(100, Math.max(0, successRate));
+};
 
 export const simulateBargain = (
   prestige: PlayerConfigPrestige,
@@ -124,9 +163,14 @@ export const simulateBargain = (
   }
 
   // remove duplicated combinations
-  bargainResults = bargainResults.filter((combination, index) => {
+  const seenCombinations = new Set<string>();
+  bargainResults = bargainResults.filter((combination) => {
     const combinationStr = combination.join("");
-    return bargainResults.findIndex((c) => c.join("") === combinationStr) === index;
+    if (seenCombinations.has(combinationStr)) {
+      return false;
+    }
+    seenCombinations.add(combinationStr);
+    return true;
   });
 
   // calculate probability, bargain rate and fatigue for each combination
@@ -138,28 +182,12 @@ export const simulateBargain = (
   }[] = bargainResults.map((bargainResult) => {
     let combinationProbability = 1;
     for (let i = 0; i < bargainResult.length; i++) {
-      let successRate = 67;
-
-      // add prestige success rate
-      successRate += prestigeLevel * 0.5;
-
-      // add role resonance skill success rate
-      successRate += type === "bargain" ? skillBargainSuccessRate : skillRaiseSuccessRate;
-
-      // firstTrySuccessRate applies only to the first attempt, even if it failed
-      if (i === 0) {
-        successRate += firstTrySuccessRate;
-      }
-
-      // afterFailedSuccessRate applies only when the immediately previous attempt failed
-      const previousFailed = i > 0 && !bargainResult[i - 1];
-      if (previousFailed) {
-        successRate += afterFailedSuccessRate;
-      }
-
-      // each previous successful bargain decrease 10% success rate
-      const previousSuccesses = bargainResult.slice(0, i).filter((success) => success);
-      successRate -= previousSuccesses.length * 10;
+      const successRate = getBargainAttemptSuccessRate(bargainResult.slice(0, i), {
+        prestigeLevel,
+        skillSuccessRate: type === "bargain" ? skillBargainSuccessRate : skillRaiseSuccessRate,
+        firstTrySuccessRate,
+        afterFailedSuccessRate,
+      });
 
       const success = bargainResult[i];
 
