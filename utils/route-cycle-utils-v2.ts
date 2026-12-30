@@ -13,7 +13,12 @@ import {
   PlayerConfigWulinBonus,
 } from "@/interfaces/player-config";
 import { Product } from "@/interfaces/product";
-import { BargainSummary, simulateBargain } from "./bargain-utils";
+import {
+  BargainSummary,
+  getBargainMaxSuccessCount,
+  simulateBargain,
+  simulateBargainUntilSuccesses,
+} from "./bargain-utils";
 import {
   GENERAL_PROFIT_INDEX_RESTOCK_FATIGUE_CONSTANT,
   calculateBuyLot,
@@ -27,6 +32,7 @@ import {
 } from "./route-page-utils";
 import { getBaseTaxRate, getEffectiveTaxRate } from "./tax-utils";
 import { calculateCurrencyCashflows } from "./wulin-currency-utils";
+import { tuneRouteCycle } from "./route-cycle-tuning";
 
 interface Buy {
   pdtName: string;
@@ -52,8 +58,6 @@ interface GraphItem {
   generalProfitIndex: number;
   jiaoziProfit: number;
   ironProfit: number;
-  jiaoziEfficiency: number;
-  ironEfficiency: number;
 
   buys: Buy[];
 }
@@ -87,6 +91,7 @@ interface RouteCycleInputs {
   maxBargainCount: number;
   maxRaiseCount: number;
   maxRestockCount: number;
+  bargainMode?: "attempts" | "successes";
 }
 
 export const calculateRouteCycleV2 = (
@@ -105,13 +110,14 @@ export const calculateRouteCycleV2 = (
 ) => {
   const start = performance.now();
 
-  const { maxBargainCount, maxRaiseCount, maxRestockCount } = routeCycleInputs;
+  const { maxBargainCount, maxRaiseCount, maxRestockCount, bargainMode = "successes" } = routeCycleInputs;
 
   const availableCities = CITIES.filter((city) => !excludedCities.includes(city));
   const effectivePrestige = applyFixedCityPrestige(prestige);
   const wulinTaxReduction = getWulinTaxReduction(wulinBonus);
 
   const graph: Graph = {};
+  const graphOptions: Record<string, Record<string, GraphItem[]>> = {};
 
   for (const fromCity of availableCities) {
     const fromCityMaster = CITY_BELONGS_TO[fromCity] ?? fromCity;
@@ -143,11 +149,30 @@ export const calculateRouteCycleV2 = (
       const sellResonanceSkillTaxCutPercent = getResonanceSkillTaxCutPercent(roles, toCity);
 
       // calculate bargain expected rate & fatigue
-      const bargainResults = [...Array(maxBargainCount + 1).keys()].map((bargainCount) =>
-        simulateBargain(effectivePrestige, bargainSummery, fromCity, "bargain", bargainCount),
+      const bargainCountUpper =
+        bargainMode === "successes"
+          ? getBargainMaxSuccessCount(effectivePrestige, bargainSummery, fromCity, "bargain", maxBargainCount)
+          : maxBargainCount;
+      const raiseCountUpper =
+        bargainMode === "successes"
+          ? getBargainMaxSuccessCount(effectivePrestige, bargainSummery, toCity, "raise", maxRaiseCount)
+          : maxRaiseCount;
+      const bargainResults = [...Array(bargainCountUpper + 1).keys()].map((count) =>
+        bargainMode === "successes"
+          ? simulateBargainUntilSuccesses(
+              effectivePrestige,
+              bargainSummery,
+              fromCity,
+              "bargain",
+              count,
+              maxBargainCount,
+            )
+          : simulateBargain(effectivePrestige, bargainSummery, fromCity, "bargain", count),
       );
-      const raiseResults = [...Array(maxRaiseCount + 1).keys()].map((raiseCount) =>
-        simulateBargain(effectivePrestige, bargainSummery, toCity, "raise", raiseCount),
+      const raiseResults = [...Array(raiseCountUpper + 1).keys()].map((count) =>
+        bargainMode === "successes"
+          ? simulateBargainUntilSuccesses(effectivePrestige, bargainSummery, toCity, "raise", count, maxRaiseCount)
+          : simulateBargain(effectivePrestige, bargainSummery, toCity, "raise", count),
       );
 
       // get profit for each product
@@ -175,8 +200,8 @@ export const calculateRouteCycleV2 = (
           // calculate single product profit, with all bargain & raise possibilities
           const buyPosibilities: SingleProductBuyPossibility[] = [];
 
-          for (let bargainCount = 0; bargainCount <= maxBargainCount; bargainCount++) {
-            for (let raiseCount = 0; raiseCount <= maxRaiseCount; raiseCount++) {
+          for (let bargainCount = 0; bargainCount <= bargainCountUpper; bargainCount++) {
+            for (let raiseCount = 0; raiseCount <= raiseCountUpper; raiseCount++) {
               // get game event buy tax variation
               const eventTaxVariation = getGameEventTaxVariation(product, fromCity, playerConfigEvents);
 
@@ -321,8 +346,8 @@ export const calculateRouteCycleV2 = (
       const routeFatigue = findFatigue(fromCity, toCity, roles);
       const possibleGraphItems: GraphItem[] = [];
       for (let restock = 0; restock <= maxRestockCount; restock++) {
-        for (let bargainCount = 0; bargainCount <= maxBargainCount; bargainCount++) {
-          for (let raiseCount = 0; raiseCount <= maxRaiseCount; raiseCount++) {
+        for (let bargainCount = 0; bargainCount <= bargainCountUpper; bargainCount++) {
+          for (let raiseCount = 0; raiseCount <= raiseCountUpper; raiseCount++) {
             const { profit, jiaoziProfit, ironProfit, buys } = doBuy(restock, bargainCount, raiseCount);
             // const bargainTotalFagigue = bargainCount * bargainOnceFatigue;
             // const raiseTotalFatigue = raiseCount * raiseOnceFatigue;
@@ -334,11 +359,6 @@ export const calculateRouteCycleV2 = (
             const profitPerFatigue = totalFatigue > 0 ? Math.round(profit / totalFatigue) : 0;
             const generalProfitIndex =
               totalFatigue > 0 ? calculateGeneralProfitIndex(profit, totalFatigue, restock) : 0;
-            const jiaoziEfficiency =
-              totalFatigue > 0 ? calculateGeneralProfitIndex(jiaoziProfit, totalFatigue, restock) : 0;
-            const ironEfficiency =
-              totalFatigue > 0 ? calculateGeneralProfitIndex(ironProfit, totalFatigue, restock) : 0;
-
             possibleGraphItems.push({
               restock,
               bargainCount,
@@ -354,8 +374,6 @@ export const calculateRouteCycleV2 = (
               generalProfitIndex,
               jiaoziProfit,
               ironProfit,
-              jiaoziEfficiency,
-              ironEfficiency,
               buys,
               weight: -1,
             });
@@ -371,6 +389,8 @@ export const calculateRouteCycleV2 = (
 
       graph[fromCity] = graph[fromCity] ?? {};
       graph[fromCity][toCity] = bestGraphItem;
+      graphOptions[fromCity] = graphOptions[fromCity] ?? {};
+      graphOptions[fromCity][toCity] = possibleGraphItems;
     }
   }
 
@@ -541,8 +561,9 @@ export const calculateRouteCycleV2 = (
   // findRoutes(profitIndex);
 
   const results = findRoutes(byGeneralProfitIndex);
+  const tunedResults = tuneRouteCycle(results, graphOptions);
 
   console.debug(`Calculate route cycle took ${performance.now() - start}ms`);
 
-  return results;
+  return tunedResults;
 };

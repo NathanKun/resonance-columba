@@ -23,9 +23,10 @@ export default function RoutePage() {
   const [onegraphRecalculationCount, setOnegraphRecalculationCount] = useState(0);
   const [routeCycleRecalculationCount, setRouteCycleRecalculationCount] = useState(0);
   const [routeCycleInputs, setRouteCycleInputs] = useState<RouteCycleInputs>({
-    maxBargainCount: 3,
-    maxRaiseCount: 3,
-    maxRestockCount: 3,
+    maxBargainCount: 5,
+    maxRaiseCount: 5,
+    maxRestockCount: 5,
+    bargainMode: "successes",
   });
   const tabNames = ["一图流", "个性化设置", "线路优选", "硬核模拟", "环路推荐", "计算说明"];
   const onTabChange = (newIndex: number) => {

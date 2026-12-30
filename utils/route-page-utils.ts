@@ -587,6 +587,7 @@ export const calculateOneGraphBuyCombinations = (
         // apply bargain to buy price
         const bargain = barginDisabled ? 0 : (bargainPercent ?? 0);
         buyPrice = buyPrice * (1 - bargain / 100);
+        buyPrice = Math.round(buyPrice);
 
         // get game event tax variation
         const eventTaxVariation = getGameEventTaxVariation(product, fromCity, playerConfigEvents);

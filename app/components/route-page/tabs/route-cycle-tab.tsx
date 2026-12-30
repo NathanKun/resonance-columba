@@ -1,11 +1,27 @@
+import { CITY_WITH_PRESTIGE } from "@/data/Cities";
 import { GetPricesProducts } from "@/interfaces/get-prices";
-import { PlayerConfig } from "@/interfaces/player-config";
-import { getBargainSummary } from "@/utils/bargain-utils";
+import { PlayerConfig, PlayerConfigPrestige } from "@/interfaces/player-config";
+import {
+  getBargainMaxSuccessCount,
+  getBargainSummary,
+  simulateBargainUntilSuccesses,
+} from "@/utils/bargain-utils";
 import { calculateRouteCycleV2 } from "@/utils/route-cycle-utils-v2";
 import { calculateGeneralProfitIndex } from "@/utils/route-page-utils";
 import { convertToJiaoziDisplayValue, isWulinRoute } from "@/utils/wulin-currency-utils";
 import RouteOutlinedIcon from "@mui/icons-material/RouteOutlined";
-import { Box, Typography } from "@mui/material";
+import {
+  Box,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material";
 import Paper from "@mui/material/Paper";
 import React, { useMemo } from "react";
 import useDebouncedMemo from "@/hooks/useDebouncedMemo";
@@ -15,6 +31,7 @@ export interface RouteCycleInputs {
   maxBargainCount: number;
   maxRaiseCount: number;
   maxRestockCount: number;
+  bargainMode: "attempts" | "successes";
 }
 
 interface RouteCycleTabProps {
@@ -28,12 +45,54 @@ interface RouteCycleTabProps {
 
 export default function RouteCycleTab(props: RouteCycleTabProps) {
   const { active, recalculationCount, playerConfig, prices, routeCycleInputs, setRouteCycleInputs } = props;
+  const isSuccessMode = routeCycleInputs.bargainMode === "successes";
 
   /* calculation */
   const bargainSummery = useMemo(
     () => getBargainSummary(playerConfig.roles, playerConfig.tradeLevel),
     [playerConfig.roles, playerConfig.tradeLevel],
   );
+
+  const buildBargainExpectationRows = (type: "bargain" | "raise") => {
+    const city = CITY_WITH_PRESTIGE[0];
+    const fixedAttemptLimit = 7;
+    const getRowsForPrestige = (level: number) => {
+      const prestige = { [city]: level } as PlayerConfigPrestige;
+      const maxSuccessCount = getBargainMaxSuccessCount(
+        prestige,
+        bargainSummery,
+        city,
+        type,
+        fixedAttemptLimit,
+        true,
+      );
+      return Array.from({ length: maxSuccessCount + 1 }, (_, successCount) =>
+        simulateBargainUntilSuccesses(
+          prestige,
+          bargainSummery,
+          city,
+          type,
+          successCount,
+          fixedAttemptLimit,
+          true,
+        ),
+      );
+    };
+    const prestige0 = getRowsForPrestige(0);
+    const prestige20 = getRowsForPrestige(20);
+    const maxSuccessCount = Math.max(prestige0.length, prestige20.length) - 1;
+    return Array.from({ length: maxSuccessCount + 1 }, (_, successCount) => ({
+      successCount,
+      prestige0: prestige0[successCount],
+      prestige20: prestige20[successCount],
+    }));
+  };
+
+  const bargainExpectationRows = useMemo(
+    () => buildBargainExpectationRows("bargain"),
+    [bargainSummery],
+  );
+  const raiseExpectationRows = useMemo(() => buildBargainExpectationRows("raise"), [bargainSummery]);
 
   const routeCycleV2 = useDebouncedMemo<ReturnType<typeof calculateRouteCycleV2> | null>(
     () => {
@@ -73,6 +132,7 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
       routeCycleInputs.maxBargainCount,
       routeCycleInputs.maxRaiseCount,
       routeCycleInputs.maxRestockCount,
+      routeCycleInputs.bargainMode,
     ],
     200,
     active,
@@ -129,6 +189,10 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           <Typography className="py-1">
             计算得出抬砍次数是能达到最高期望利润的次数，实际操作时请按实际情况判断是否继续议价。
           </Typography>
+          <Typography className="py-1">
+            固定尝试次数按最多尝试 N 次计算议价期望；固定成功次数比较砍价 / 抬价直到成功 n
+            次的期望，选出最优成功次数，达到尝试次数上限或 20% 议价上限时停止。
+          </Typography>
         </div>
       </div>
 
@@ -141,13 +205,39 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           },
         }}
       >
+        <Box className="flex flex-wrap items-center gap-2 px-2 py-2">
+          <Typography>议价计算模式</Typography>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={routeCycleInputs.bargainMode}
+            aria-label="议价计算模式"
+            sx={{
+              "& .MuiToggleButton-root.Mui-selected": {
+                backgroundColor: "primary.main",
+                color: "primary.contrastText",
+                "&:hover": {
+                  backgroundColor: "primary.dark",
+                },
+              },
+            }}
+            onChange={(_event, value: RouteCycleInputs["bargainMode"] | null) => {
+              if (value !== null) {
+                setRouteCycleInputs((prev) => (prev.bargainMode === value ? prev : { ...prev, bargainMode: value }));
+              }
+            }}
+          >
+            <ToggleButton value="attempts">固定尝试次数</ToggleButton>
+            <ToggleButton value="successes">固定成功次数</ToggleButton>
+          </ToggleButtonGroup>
+        </Box>
         <NumberInput
           className=""
           label="单程砍价次数上限"
           min={0}
           max={8}
           step={1}
-          defaultValue={0}
+          defaultValue={5}
           type="integer"
           value={routeCycleInputs.maxBargainCount}
           setValue={(newValue) =>
@@ -162,7 +252,7 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           min={0}
           max={8}
           step={1}
-          defaultValue={0}
+          defaultValue={5}
           type="integer"
           value={routeCycleInputs.maxRaiseCount}
           setValue={(newValue) =>
@@ -177,7 +267,7 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           min={0}
           max={5}
           step={1}
-          defaultValue={0}
+          defaultValue={5}
           type="integer"
           value={routeCycleInputs.maxRestockCount}
           setValue={(newValue) =>
@@ -239,10 +329,6 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
                 totalFatigue,
                 bargainExpectedRate,
                 raiseExpectedRate,
-                jiaoziProfit,
-                ironProfit,
-                jiaoziEfficiency,
-                ironEfficiency,
               } = graphItem;
 
               return (
@@ -257,28 +343,14 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
                   </Typography>
                   <Typography>单位疲劳利润：{profitPerFatigue}</Typography>
                   <Typography>综合参考利润：{generalProfitIndex}</Typography>
-                  {isWulinRoute(fromCity, toCity) && (
-                    <>
-                      <Typography sx={{ whiteSpace: "pre-wrap" }}>
-                        {`交子利润（以铁盟币计）：${jiaoziProfit}\t（以交子计）：${convertToJiaoziDisplayValue(
-                          jiaoziProfit,
-                        )}`}
-                      </Typography>
-                      <Typography sx={{ whiteSpace: "pre-wrap" }}>
-                        {`交子综合效率（以铁盟币计）：${jiaoziEfficiency}\t（以交子计）：${convertToJiaoziDisplayValue(
-                          jiaoziEfficiency,
-                        )}`}
-                      </Typography>
-                      <Typography>铁盟币利润：{ironProfit}</Typography>
-                      <Typography>铁盟币综合效率：{ironEfficiency}</Typography>
-                    </>
-                  )}
                   <Typography>进货次数：{restock}</Typography>
                   <Typography>
-                    砍价次数：{bargainCount} (疲劳：{nb(bargainTotalFagigue)}) (期望: {nb(bargainExpectedRate * 100)}%)
+                    {isSuccessMode ? "砍价成功次数" : "砍价次数"}：{bargainCount} (疲劳：
+                    {nb(bargainTotalFagigue)}) (期望: {nb(bargainExpectedRate * 100)}%)
                   </Typography>
                   <Typography>
-                    抬价次数：{raiseCount} (疲劳：{nb(raiseTotalFatigue)}) (期望: {nb(raiseExpectedRate * 100)}%)
+                    {isSuccessMode ? "抬价成功次数" : "抬价次数"}：{raiseCount} (疲劳：
+                    {nb(raiseTotalFatigue)}) (期望: {nb(raiseExpectedRate * 100)}%)
                   </Typography>
                   <Typography>
                     购买: &nbsp;
@@ -310,6 +382,54 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
         <Typography>首次成功率：{bargainSummery?.skillFirstTrySuccessRate}</Typography>
         <Typography>失败后成功率：{bargainSummery?.skillAfterFailedSuccessRate}</Typography>
         <Typography>失败后疲劳减少：{bargainSummery?.skillAfterFailedLessFatigue}</Typography>
+
+        <Typography variant="h6" className="pt-4">
+          不同成功次数的议价期望（参考）
+        </Typography>
+        <Typography variant="body2" color="text.secondary" className="pb-2">
+          基于当前个性化设置的生活技能与贸易等级，按固定成功次数模拟；0 / 20
+          声望均按固定 7 次尝试上限计算，并受 20% 议价上限限制。
+        </Typography>
+        {[
+          { title: "砍价", rows: bargainExpectationRows },
+          { title: "抬价", rows: raiseExpectationRows },
+        ].map(({ title, rows }) => (
+          <Box key={`bargain-expectation-${title}`} className="pt-3">
+            <Typography className="pb-1">{title}</Typography>
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>成功次数</TableCell>
+                    <TableCell align="right">0 声望期望议价结果</TableCell>
+                    <TableCell align="right">0 声望期望疲劳</TableCell>
+                    <TableCell align="right">20 声望期望议价结果</TableCell>
+                    <TableCell align="right">20 声望期望疲劳</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow key={`${title}-success-${row.successCount}`}>
+                      <TableCell>{row.successCount}</TableCell>
+                      <TableCell align="right">
+                        {row.prestige0 ? `${nb(row.prestige0.expectedRate * 100)}%` : "—"}
+                      </TableCell>
+                      <TableCell align="right">
+                        {row.prestige0 ? nb(row.prestige0.expectedFatigue) : "—"}
+                      </TableCell>
+                      <TableCell align="right">
+                        {row.prestige20 ? `${nb(row.prestige20.expectedRate * 100)}%` : "—"}
+                      </TableCell>
+                      <TableCell align="right">
+                        {row.prestige20 ? nb(row.prestige20.expectedFatigue) : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Box>
+        ))}
       </Paper>
     </>
   );

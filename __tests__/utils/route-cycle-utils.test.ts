@@ -1,7 +1,6 @@
 import { CityName } from "@/data/Cities";
 import { PRODUCTS } from "@/data/Products";
-import { getBargainSummary } from "@/utils/bargain-utils";
-import { calculateGeneralProfitIndex } from "@/utils/route-page-utils";
+import { getBargainSummary, simulateBargainUntilSuccesses } from "@/utils/bargain-utils";
 import { calculateRouteCycleV2 } from "@/utils/route-cycle-utils-v2";
 import { INITIAL_PLAYER_CONFIG } from "@/utils/player-config-utils";
 import { afterEach, expect, test, vi } from "vitest";
@@ -55,10 +54,46 @@ test("环路推荐 v2 的卖出税使用目的城市的共鸣减税", () => {
   expect(baseEdge.graphItem.ironProfit).toBe(840);
   expect(sellCutEdge.graphItem.jiaoziProfit).toBe(-345);
   expect(sellCutEdge.graphItem.ironProfit).toBe(846);
-  expect(baseEdge.graphItem.jiaoziEfficiency).toBe(
-    calculateGeneralProfitIndex(baseEdge.graphItem.jiaoziProfit, baseEdge.graphItem.totalFatigue, baseEdge.graphItem.restock),
+});
+
+test("环路推荐新模式按成功次数计算议价期望", () => {
+  vi.spyOn(console, "debug").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const prices: any = {
+    [product.name]: {
+      buy: { [fromCity]: { price: 100 } },
+      sell: { [toCity]: { price: 300 } },
+    },
+  };
+  const roles = {};
+  const summary = getBargainSummary(roles, INITIAL_PLAYER_CONFIG.tradeLevel);
+  const maxBargainCount = 2;
+
+  const routes = calculateRouteCycleV2(
+    prices,
+    100,
+    roles,
+    INITIAL_PLAYER_CONFIG.prestige,
+    {},
+    0,
+    {},
+    {},
+    summary,
+    { maxBargainCount, maxRaiseCount: 0, maxRestockCount: 0, bargainMode: "successes" },
+    [],
+    INITIAL_PLAYER_CONFIG.wulinBonus,
   );
-  expect(baseEdge.graphItem.ironEfficiency).toBe(
-    calculateGeneralProfitIndex(baseEdge.graphItem.ironProfit, baseEdge.graphItem.totalFatigue, baseEdge.graphItem.restock),
+  const edge = routes.find((route) => route.fromCity === fromCity && route.toCity === toCity)!;
+  const expected = simulateBargainUntilSuccesses(
+    INITIAL_PLAYER_CONFIG.prestige,
+    summary,
+    fromCity,
+    "bargain",
+    edge.graphItem.bargainCount,
+    maxBargainCount,
   );
+
+  expect(edge.graphItem.bargainCount).toBeLessThanOrEqual(maxBargainCount);
+  expect(edge.graphItem.bargainExpectedRate).toBeCloseTo(expected.expectedRate, 10);
+  expect(edge.graphItem.bargainTotalFagigue).toBeCloseTo(expected.expectedFatigue, 10);
 });

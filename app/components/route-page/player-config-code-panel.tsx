@@ -1,11 +1,14 @@
+import { ONEGRAPH_MULTI_CONFIG_STORAGE_KEY } from "@/hooks/useOnegraphMultiConfig";
+import type { OnegraphMultiConfig } from "@/hooks/useOnegraphMultiConfig";
 import { PlayerConfig } from "@/interfaces/player-config";
 import {
   applyImportedPlayerConfig,
-  decodePlayerConfigCode,
+  decodePlayerConfigCodePayload,
   encodePlayerConfigCode,
 } from "@/utils/player-config-code";
 import { Box, Button, Snackbar, Typography } from "@mui/material";
 import { useState } from "react";
+import { useLocalStorage } from "usehooks-ts";
 
 interface PlayerConfigCodePanelProps {
   playerConfig: PlayerConfig;
@@ -15,6 +18,11 @@ interface PlayerConfigCodePanelProps {
 export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps) {
   const { playerConfig, setPlayerConfig } = props;
   const [snackbar, setSnackbar] = useState({ open: false, text: "" });
+  const [onegraphMultiConfig, setOnegraphMultiConfig] = useLocalStorage<OnegraphMultiConfig>(
+    ONEGRAPH_MULTI_CONFIG_STORAGE_KEY,
+    [],
+    { initializeWithValue: false },
+  );
 
   const openSnackbar = (text: string) => {
     setSnackbar({ open: true, text });
@@ -25,7 +33,7 @@ export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps)
       if (!navigator.clipboard) {
         throw new Error("Clipboard API unavailable");
       }
-      const code = await encodePlayerConfigCode(playerConfig);
+      const code = await encodePlayerConfigCode(playerConfig, onegraphMultiConfig);
       await navigator.clipboard.writeText(code);
       openSnackbar("已导出配置码到剪贴板");
     } catch (e) {
@@ -45,6 +53,9 @@ export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps)
     if (message.includes("invalid player config") || message.includes("non-empty object")) {
       return "导入失败：配置码内容无效";
     }
+    if (message.includes("invalid onegraph multi config")) {
+      return "导入失败：配置码内容无效";
+    }
     return "导入失败，请检查剪贴板中的配置码";
   };
 
@@ -54,8 +65,11 @@ export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps)
         throw new Error("Clipboard API unavailable");
       }
       const code = await navigator.clipboard.readText();
-      const imported = await decodePlayerConfigCode(code);
-      setPlayerConfig(applyImportedPlayerConfig(imported, playerConfig));
+      const imported = await decodePlayerConfigCodePayload(code);
+      setPlayerConfig(applyImportedPlayerConfig(imported.playerConfig, playerConfig));
+      if (imported.onegraphMultiConfig !== undefined) {
+        setOnegraphMultiConfig(imported.onegraphMultiConfig);
+      }
       openSnackbar("已从剪贴板导入配置码");
     } catch (e) {
       console.error(e);
@@ -66,7 +80,7 @@ export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps)
   return (
     <>
       <Typography variant="body2" color="text.secondary" className="px-2 pb-2">
-        导出会把当前个性化配置压缩为配置码并复制到剪贴板；导入会覆盖当前个性化配置。
+        导出会把当前个性化配置与一图流多配置压缩为配置码并复制到剪贴板；导入会覆盖当前个性化配置，并同步导入新版配置码中的一图流多配置（旧版配置码不包含多配置）。
       </Typography>
       <Box className="flex justify-start flex-wrap items-center gap-2 px-2">
         <Button variant="outlined" onClick={handleExport}>
