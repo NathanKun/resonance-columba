@@ -13,6 +13,7 @@ export interface OnegraphMultiConfigItem {
 }
 
 export type OnegraphMultiConfig = OnegraphMultiConfigItem[];
+export const ONEGRAPH_MULTI_CONFIG_STORAGE_KEY = "onegraphMultiConfig";
 
 interface UseOnegraphMultiConfigOptions {
   playerConfig: PlayerConfig;
@@ -20,7 +21,7 @@ interface UseOnegraphMultiConfigOptions {
 }
 
 export default function useOnegraphMultiConfig({ playerConfig, onPlayerConfigChange }: UseOnegraphMultiConfigOptions) {
-  const [multiConfig, setMultiConfig] = useLocalStorage<OnegraphMultiConfig>("onegraphMultiConfig", [], {
+  const [multiConfig, setMultiConfig] = useLocalStorage<OnegraphMultiConfig>(ONEGRAPH_MULTI_CONFIG_STORAGE_KEY, [], {
     initializeWithValue: false,
   });
 

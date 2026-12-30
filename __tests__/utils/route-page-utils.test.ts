@@ -386,3 +386,41 @@ test("一图流使用武林源专属税率并只应用一次共鸣减免，maxRe
 
   warnSpy.mockRestore();
 });
+
+test("一图流在砍价后先对买入价取整，再计算单件利润", () => {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fromCity: CityName = "武林源";
+  const toCity: CityName = "修格里城";
+  const product = PRODUCTS.find((pdt) => pdt.name === "明前龙井")!;
+  const prices: any = {
+    [product.name]: {
+      buy: { [fromCity]: { price: 101 } },
+      sell: { [toCity]: { price: 300 } },
+    },
+  };
+  const config = INITIAL_PLAYER_CONFIG;
+  const excludedCities = CITIES.filter((city) => city !== fromCity && city !== toCity);
+
+  const combinations = calculateOneGraphBuyCombinations(
+    prices,
+    10,
+    { ...config.bargain, bargainPercent: 10 },
+    config.prestige,
+    {},
+    config.productUnlockStatus,
+    0,
+    {},
+    config.events,
+    excludedCities,
+    config.wulinBonus,
+    0,
+  );
+  const item = combinations[fromCity][toCity][0].combinations.find((c) => c.name === product.name)!;
+
+  // 买入价：101 * (1 - 10%) = 90.9 -> 91
+  // 单件利润：(300 - 91) * (1 - 10%) - 91 * 15% = 174.45 -> 174
+  // 若不先取整买入价，则为 174.555 -> 175
+  expect(item.profit / item.buyLot).toBe(174);
+
+  warnSpy.mockRestore();
+});

@@ -1,4 +1,5 @@
 import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
+import type { OnegraphMultiConfig } from "@/hooks/useOnegraphMultiConfig";
 import { PlayerConfig } from "@/interfaces/player-config";
 import { isValidPlayerConfig, mergePlayerConfigs } from "@/utils/player-config-utils";
 
@@ -82,6 +83,51 @@ const stripSyncId = (config: PlayerConfig): PlayerConfig => {
   return sanitized;
 };
 
+const sanitizeOnegraphMultiConfig = (value: unknown): OnegraphMultiConfig => {
+  if (!Array.isArray(value)) {
+    throw new Error("invalid onegraph multi config");
+  }
+
+  return value.map((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error("invalid onegraph multi config");
+    }
+    const { id, name, data } = item as Record<string, unknown>;
+    if (
+      typeof id !== "string" ||
+      typeof name !== "string" ||
+      !data ||
+      typeof data !== "object" ||
+      Array.isArray(data)
+    ) {
+      throw new Error("invalid onegraph multi config");
+    }
+
+    const merged = mergePlayerConfigs(data);
+    if (!isValidPlayerConfig(merged)) {
+      throw new Error("invalid onegraph multi config");
+    }
+    return {
+      id,
+      name,
+      data: {
+        bargain: merged.bargain,
+        returnBargain: merged.returnBargain,
+        onegraph: merged.onegraph,
+      },
+    };
+  });
+};
+
+const isVersionedCodePayload = (
+  parsed: unknown,
+): parsed is { version: 2; playerConfig: unknown; onegraphMultiConfig: unknown } =>
+  !!parsed &&
+  typeof parsed === "object" &&
+  !Array.isArray(parsed) &&
+  (parsed as Record<string, unknown>).version === 2 &&
+  "playerConfig" in (parsed as Record<string, unknown>);
+
 export const applyImportedPlayerConfig = (imported: PlayerConfig, current: PlayerConfig): PlayerConfig => {
   const sanitized = stripSyncId(imported);
   if (current.nanoid !== undefined) {
@@ -90,13 +136,36 @@ export const applyImportedPlayerConfig = (imported: PlayerConfig, current: Playe
   return sanitized;
 };
 
-export const encodePlayerConfigCode = async (config: PlayerConfig): Promise<string> => {
-  const bytes = new TextEncoder().encode(JSON.stringify(stripSyncId(config)));
+export const applyImportedOnegraphMultiConfig = (
+  imported: OnegraphMultiConfig | undefined,
+  current: OnegraphMultiConfig,
+): OnegraphMultiConfig => {
+  return imported && imported.length > 0 ? imported : current;
+};
+
+export interface DecodedPlayerConfigCode {
+  playerConfig: PlayerConfig;
+  onegraphMultiConfig?: OnegraphMultiConfig;
+}
+
+export const encodePlayerConfigCode = async (
+  config: PlayerConfig,
+  onegraphMultiConfig?: OnegraphMultiConfig,
+): Promise<string> => {
+  const payload =
+    onegraphMultiConfig === undefined
+      ? stripSyncId(config)
+      : {
+          version: 2,
+          playerConfig: stripSyncId(config),
+          onegraphMultiConfig,
+        };
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
   const compressed = await compressBytes(bytes);
   return CODE_PREFIX + bytesToBase64Url(compressed);
 };
 
-export const decodePlayerConfigCode = async (code: string): Promise<PlayerConfig> => {
+export const decodePlayerConfigCodePayload = async (code: string): Promise<DecodedPlayerConfigCode> => {
   const normalizedCode = code.trim();
   if (!normalizedCode.startsWith(CODE_PREFIX)) {
     throw new Error("invalid config code prefix");
@@ -120,5 +189,16 @@ export const decodePlayerConfigCode = async (code: string): Promise<PlayerConfig
     throw new Error("config code is corrupted or truncated");
   }
 
-  return stripSyncId(validateConfig(parsed));
+  if (isVersionedCodePayload(parsed)) {
+    return {
+      playerConfig: stripSyncId(validateConfig(parsed.playerConfig)),
+      onegraphMultiConfig: sanitizeOnegraphMultiConfig(parsed.onegraphMultiConfig),
+    };
+  }
+
+  return { playerConfig: stripSyncId(validateConfig(parsed)) };
+};
+
+export const decodePlayerConfigCode = async (code: string): Promise<PlayerConfig> => {
+  return (await decodePlayerConfigCodePayload(code)).playerConfig;
 };

@@ -1,6 +1,9 @@
+import type { OnegraphMultiConfig } from "@/hooks/useOnegraphMultiConfig";
 import {
+  applyImportedOnegraphMultiConfig,
   applyImportedPlayerConfig,
   decodePlayerConfigCode,
+  decodePlayerConfigCodePayload,
   encodePlayerConfigCode,
 } from "@/utils/player-config-code";
 import { INITIAL_PLAYER_CONFIG } from "@/utils/player-config-utils";
@@ -75,4 +78,66 @@ test("rejects truncated config codes with a friendly error", async () => {
   await expect(decodePlayerConfigCode(code.slice(0, code.length - 1))).rejects.toThrow(
     "config code is corrupted or truncated",
   );
+});
+
+test("config codes can include onegraph multi configs while remaining backward compatible", async () => {
+  const multiConfig: OnegraphMultiConfig = [
+    {
+      id: "config-1",
+      name: "配置 1",
+      data: {
+        bargain: { ...INITIAL_PLAYER_CONFIG.bargain, bargainPercent: 10 },
+        returnBargain: { ...INITIAL_PLAYER_CONFIG.returnBargain, raisePercent: 5 },
+        onegraph: { ...INITIAL_PLAYER_CONFIG.onegraph, goAndReturn: true, maxRestock: 7 },
+      },
+    },
+  ];
+  const config = { ...INITIAL_PLAYER_CONFIG, maxLot: 999 };
+
+  const codeWithMultiConfig = await encodePlayerConfigCode(config, multiConfig);
+  const decodedWithMultiConfig = await decodePlayerConfigCodePayload(codeWithMultiConfig);
+  expect(decodedWithMultiConfig.playerConfig.maxLot).toBe(999);
+  expect(decodedWithMultiConfig.onegraphMultiConfig).toEqual(multiConfig);
+
+  // Old config codes (no multi-config envelope) still decode as config-only.
+  const legacyCode = await encodePlayerConfigCode(config);
+  const decodedLegacy = await decodePlayerConfigCodePayload(legacyCode);
+  expect(decodedLegacy.playerConfig.maxLot).toBe(999);
+  expect(decodedLegacy.onegraphMultiConfig).toBeUndefined();
+});
+
+test("rejects invalid onegraph multi config content", async () => {
+  const code = await encodePlayerConfigCode(INITIAL_PLAYER_CONFIG, [
+    { id: 1, name: "坏配置", data: {} },
+  ] as unknown as OnegraphMultiConfig);
+
+  await expect(decodePlayerConfigCodePayload(code)).rejects.toThrow("invalid onegraph multi config");
+});
+
+test("importing an empty onegraph multi config keeps the current local configs", () => {
+  const current: OnegraphMultiConfig = [
+    {
+      id: "local-1",
+      name: "配置 1",
+      data: {
+        bargain: INITIAL_PLAYER_CONFIG.bargain,
+        returnBargain: INITIAL_PLAYER_CONFIG.returnBargain,
+        onegraph: INITIAL_PLAYER_CONFIG.onegraph,
+      },
+    },
+  ];
+  const incoming: OnegraphMultiConfig = [
+    {
+      id: "remote-1",
+      name: "远程配置",
+      data: {
+        bargain: { ...INITIAL_PLAYER_CONFIG.bargain, bargainPercent: 5 },
+        returnBargain: INITIAL_PLAYER_CONFIG.returnBargain,
+        onegraph: INITIAL_PLAYER_CONFIG.onegraph,
+      },
+    },
+  ];
+  expect(applyImportedOnegraphMultiConfig(undefined, current)).toBe(current);
+  expect(applyImportedOnegraphMultiConfig([], current)).toBe(current);
+  expect(applyImportedOnegraphMultiConfig(incoming, current)).toBe(incoming);
 });

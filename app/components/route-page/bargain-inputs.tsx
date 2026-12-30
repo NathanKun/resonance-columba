@@ -28,8 +28,10 @@ export default function BargainInputs(props: {
         label="抬价疲劳"
         min={0}
         max={100}
+        step={0.1}
         defaultValue={0}
-        type="integer"
+        type="float"
+        decimalPlaces={1}
         value={barginConfig.raiseFatigue}
         setValue={(newValue) => onBargainChange("raiseFatigue", newValue)}
       />
@@ -51,8 +53,10 @@ export default function BargainInputs(props: {
         label="砍价疲劳"
         min={0}
         max={100}
+        step={0.1}
         defaultValue={0}
-        type="integer"
+        type="float"
+        decimalPlaces={1}
         value={barginConfig.bargainFatigue}
         setValue={(newValue) => onBargainChange("bargainFatigue", newValue)}
       />

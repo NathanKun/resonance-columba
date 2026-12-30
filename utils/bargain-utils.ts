@@ -5,6 +5,7 @@
 //    city prestige level 3, 6, 10 increase 1 raise times
 //    role resonance skill bargain.bargainCount increase bargain times by it's value
 //    role resonance skill bargain.raiseCount increase raise times by it's value
+//    prestige-based attempt counts use the raw configured prestige (including Wulin City), while success rate uses the fixed prestige
 // 2. bargain / raise success rate
 //    base success rate: 67%
 //    each city prestige level increase 0.5% success rate
@@ -82,12 +83,14 @@ export const getBargainAttemptSuccessRate = (
   return Math.min(100, Math.max(0, successRate));
 };
 
-export const simulateBargain = (
+const simulateBargainInternal = (
   prestige: PlayerConfigPrestige,
   bargainSummary: BargainSummary,
   city: CityName,
   type: BargainType,
-  maxTriesParam: number
+  maxTriesParam: number,
+  targetSuccessesParam?: number,
+  useFixedAttemptLimit = false
 ): {
   expectedRate: number;
   expectedFatigue: number;
@@ -113,11 +116,9 @@ export const simulateBargain = (
 
   const effectivePrestige = applyFixedCityPrestige(prestige);
 
-  const maxTimes = Math.min(
-    getBargainMaxTimes(skillBargainCount, skillRaiseCount, effectivePrestige, city, type),
-    maxTriesParam,
-    10
-  ); // force max 10 tries, otherwise it will be too slow
+  const maxTimes = useFixedAttemptLimit
+    ? Math.min(maxTriesParam, 10)
+    : Math.min(getBargainMaxTimes(skillBargainCount, skillRaiseCount, prestige, city, type), maxTriesParam, 10); // force max 10 tries, otherwise it will be too slow
 
   const bargainRatePerTry = type === "bargain" ? bargainRate : raiseRate;
 
@@ -128,6 +129,14 @@ export const simulateBargain = (
 
   // make bargain stop when the success rate is more than 20%
   const maxSuccessTimes = Math.ceil(20 / bargainRatePerTry);
+  const successLimit =
+    targetSuccessesParam === undefined ? maxSuccessTimes : Math.min(targetSuccessesParam, maxSuccessTimes);
+  if (successLimit <= 0) {
+    return {
+      expectedRate: 0,
+      expectedFatigue: 0,
+    };
+  }
 
   // all possible bargain success & failed combinations
   const generateCombinations = (
@@ -136,7 +145,7 @@ export const simulateBargain = (
     combinations: boolean[][] = [],
     successCount: number = 0
   ): boolean[][] => {
-    if (current.length === n || successCount === maxSuccessTimes) {
+    if (current.length === n || successCount === successLimit) {
       combinations.push(current);
     } else {
       generateCombinations(n, [...current, true], combinations, successCount + 1); // success
@@ -153,7 +162,7 @@ export const simulateBargain = (
     for (const success of combination) {
       if (success) {
         successTimes++;
-        if (successTimes === maxSuccessTimes) {
+        if (successTimes === successLimit) {
           bargainResults[i] = combination.slice(0, index + 1);
           break;
         }
@@ -226,6 +235,70 @@ export const simulateBargain = (
     expectedRate,
     expectedFatigue,
   };
+};
+
+export const simulateBargain = (
+  prestige: PlayerConfigPrestige,
+  bargainSummary: BargainSummary,
+  city: CityName,
+  type: BargainType,
+  maxTriesParam: number
+): {
+  expectedRate: number;
+  expectedFatigue: number;
+} => simulateBargainInternal(prestige, bargainSummary, city, type, maxTriesParam);
+
+/**
+ * Expected value when bargaining continues until `targetSuccesses` successful
+ * attempts are reached, or until the attempt cap is reached first.
+ */
+export const simulateBargainUntilSuccesses = (
+  prestige: PlayerConfigPrestige,
+  bargainSummary: BargainSummary,
+  city: CityName,
+  type: BargainType,
+  targetSuccessesParam: number,
+  maxTriesParam: number,
+  useFixedAttemptLimit = false
+): {
+  expectedRate: number;
+  expectedFatigue: number;
+} =>
+  simulateBargainInternal(prestige, bargainSummary, city, type, maxTriesParam, targetSuccessesParam, useFixedAttemptLimit);
+
+/** Maximum success count worth evaluating under the 20% price range cap and attempt cap. */
+export const getBargainMaxSuccessCount = (
+  prestige: PlayerConfigPrestige,
+  bargainSummary: BargainSummary,
+  city: CityName,
+  type: BargainType,
+  maxTriesParam: number,
+  useFixedAttemptLimit = false
+): number => {
+  if (maxTriesParam <= 0) {
+    return 0;
+  }
+
+  const maxTimes = useFixedAttemptLimit
+    ? Math.min(maxTriesParam, 10)
+    : Math.min(
+        getBargainMaxTimes(
+          bargainSummary.skillBargainCount,
+          bargainSummary.skillRaiseCount,
+          prestige,
+          city,
+          type
+        ),
+        maxTriesParam,
+        10
+      );
+  if (maxTimes <= 0) {
+    return 0;
+  }
+
+  const bargainRatePerTry = type === "bargain" ? bargainSummary.bargainRate : bargainSummary.raiseRate;
+  const maxSuccessTimes = Math.ceil(20 / bargainRatePerTry);
+  return Math.min(maxTimes, maxSuccessTimes);
 };
 
 export const getBargainSummary = (roles: PlayerConfigRoles, tradeLevel: number): BargainSummary => {
