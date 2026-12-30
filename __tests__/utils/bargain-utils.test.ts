@@ -167,14 +167,22 @@ test("getBargainMaxSuccessCount is bounded by attempt cap and the 20% total rate
   expect(getBargainMaxSuccessCount(highPrestige, noSkillSummary, "修格里城", "raise", 8)).toBe(5);
 });
 
-test("Wulin City uses a fixed 7 attempt cap and the reference table can force a fixed attempt cap", () => {
-  const highSkillSummary: BargainSummary = {
+test("Wulin City has 5 base attempts plus role skill counts and the reference table forces 7 attempts", () => {
+  const twoSkillSummary: BargainSummary = {
+    ...noSkillSummary,
+    raiseRate: 2,
+    skillRaiseCount: 2,
+  };
+  const manySkillSummary: BargainSummary = {
     ...noSkillSummary,
     raiseRate: 2,
     skillRaiseCount: 10,
   };
-  // 即使声望与技能次数很高，武林源仍固定为 7 次尝试；抬价率 2% -> 20% 上限需 10 次成功
-  expect(getBargainMaxSuccessCount({ 武林源: 10 }, highSkillSummary, "武林源", "raise", 10)).toBe(7);
+  // 武林源基础 5 次，不受声望影响，再叠加乘员技能次数；抬价率 2% -> 20% 上限需 10 次成功
+  expect(getBargainMaxSuccessCount({ 武林源: 10 }, noSkillSummary, "武林源", "raise", 10)).toBe(5);
+  expect(getBargainMaxSuccessCount({ 武林源: 10 }, twoSkillSummary, "武林源", "raise", 10)).toBe(7);
+  // 模拟器硬上限 10 次
+  expect(getBargainMaxSuccessCount({ 武林源: 10 }, manySkillSummary, "武林源", "raise", 10)).toBe(10);
 
   // 0 声望普通城市游戏上限为 2 次；固定尝试上限模式可强制允许枚举到 7 次尝试（受 20% 上限为 4 次成功）
   expect(getBargainMaxSuccessCount({}, noSkillSummary, "修格里城", "bargain", 7)).toBe(2);

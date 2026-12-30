@@ -2,6 +2,7 @@ import { ONEGRAPH_MULTI_CONFIG_STORAGE_KEY } from "@/hooks/useOnegraphMultiConfi
 import type { OnegraphMultiConfig } from "@/hooks/useOnegraphMultiConfig";
 import { PlayerConfig } from "@/interfaces/player-config";
 import {
+  applyImportedOnegraphMultiConfig,
   applyImportedPlayerConfig,
   decodePlayerConfigCodePayload,
   encodePlayerConfigCode,
@@ -67,8 +68,9 @@ export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps)
       const code = await navigator.clipboard.readText();
       const imported = await decodePlayerConfigCodePayload(code);
       setPlayerConfig(applyImportedPlayerConfig(imported.playerConfig, playerConfig));
-      if (imported.onegraphMultiConfig !== undefined) {
-        setOnegraphMultiConfig(imported.onegraphMultiConfig);
+      const nextMultiConfig = applyImportedOnegraphMultiConfig(imported.onegraphMultiConfig, onegraphMultiConfig);
+      if (nextMultiConfig !== onegraphMultiConfig) {
+        setOnegraphMultiConfig(nextMultiConfig);
       }
       openSnackbar("已从剪贴板导入配置码");
     } catch (e) {
@@ -80,7 +82,7 @@ export default function PlayerConfigCodePanel(props: PlayerConfigCodePanelProps)
   return (
     <>
       <Typography variant="body2" color="text.secondary" className="px-2 pb-2">
-        导出会把当前个性化配置与一图流多配置压缩为配置码并复制到剪贴板；导入会覆盖当前个性化配置，并同步导入新版配置码中的一图流多配置（旧版配置码不包含多配置）。
+        导出会把当前个性化配置与一图流多配置压缩为配置码并复制到剪贴板；导入会覆盖当前个性化配置；配置码包含一图流多配置时，会覆盖当前的一图流多配置。
       </Typography>
       <Box className="flex justify-start flex-wrap items-center gap-2 px-2">
         <Button variant="outlined" onClick={handleExport}>

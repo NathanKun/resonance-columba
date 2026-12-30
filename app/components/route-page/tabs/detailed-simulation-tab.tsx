@@ -11,6 +11,7 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import { roundToOneDecimal } from "@/utils/number-utils";
 import MultipleSelect from "../../prices-table/multiple-select";
 
 interface DetailedSimulationTabProps {
@@ -122,7 +123,9 @@ export default function DetailedSimulationTab(props: DetailedSimulationTabProps)
                             <TableCell align="right">{row.restockAccumulatedProfit}</TableCell>
                             <TableCell align="right">{row.restockAccumulatedLot}</TableCell>
                             <TableCell align="right">{row.restockCount}</TableCell>
-                            <TableCell align="right">{row.fatigue}</TableCell>
+                            <TableCell align="right">
+                              {row.fatigue === undefined ? "" : roundToOneDecimal(row.fatigue)}
+                            </TableCell>
                             <TableCell align="right">{row.profitPerFatigue}</TableCell>
                           </TableRow>
                         ))}

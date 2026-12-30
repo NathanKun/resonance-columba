@@ -136,6 +136,13 @@ export const applyImportedPlayerConfig = (imported: PlayerConfig, current: Playe
   return sanitized;
 };
 
+export const applyImportedOnegraphMultiConfig = (
+  imported: OnegraphMultiConfig | undefined,
+  current: OnegraphMultiConfig,
+): OnegraphMultiConfig => {
+  return imported && imported.length > 0 ? imported : current;
+};
+
 export interface DecodedPlayerConfigCode {
   playerConfig: PlayerConfig;
   onegraphMultiConfig?: OnegraphMultiConfig;

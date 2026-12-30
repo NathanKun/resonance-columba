@@ -1,5 +1,6 @@
 import type { OnegraphMultiConfig } from "@/hooks/useOnegraphMultiConfig";
 import {
+  applyImportedOnegraphMultiConfig,
   applyImportedPlayerConfig,
   decodePlayerConfigCode,
   decodePlayerConfigCodePayload,
@@ -111,4 +112,32 @@ test("rejects invalid onegraph multi config content", async () => {
   ] as unknown as OnegraphMultiConfig);
 
   await expect(decodePlayerConfigCodePayload(code)).rejects.toThrow("invalid onegraph multi config");
+});
+
+test("importing an empty onegraph multi config keeps the current local configs", () => {
+  const current: OnegraphMultiConfig = [
+    {
+      id: "local-1",
+      name: "配置 1",
+      data: {
+        bargain: INITIAL_PLAYER_CONFIG.bargain,
+        returnBargain: INITIAL_PLAYER_CONFIG.returnBargain,
+        onegraph: INITIAL_PLAYER_CONFIG.onegraph,
+      },
+    },
+  ];
+  const incoming: OnegraphMultiConfig = [
+    {
+      id: "remote-1",
+      name: "远程配置",
+      data: {
+        bargain: { ...INITIAL_PLAYER_CONFIG.bargain, bargainPercent: 5 },
+        returnBargain: INITIAL_PLAYER_CONFIG.returnBargain,
+        onegraph: INITIAL_PLAYER_CONFIG.onegraph,
+      },
+    },
+  ];
+  expect(applyImportedOnegraphMultiConfig(undefined, current)).toBe(current);
+  expect(applyImportedOnegraphMultiConfig([], current)).toBe(current);
+  expect(applyImportedOnegraphMultiConfig(incoming, current)).toBe(incoming);
 });

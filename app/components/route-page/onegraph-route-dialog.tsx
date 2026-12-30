@@ -2,6 +2,7 @@ import { CityName } from "@/data/Cities";
 import { PRODUCTS } from "@/data/Products";
 import { OneGraphRouteDialogProps, OnegraphBuyCombinationStats } from "@/interfaces/route-page";
 import { convertToJiaoziDisplayValue, isWulinRoute } from "@/utils/wulin-currency-utils";
+import { roundToOneDecimal } from "@/utils/number-utils";
 import RouteOutlinedIcon from "@mui/icons-material/RouteOutlined";
 import { Box, Chip } from "@mui/material";
 import Button from "@mui/material/Button";
@@ -180,8 +181,8 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
             <DialogContentText>产品利润顺位：{goDisplayData.profitOrder}</DialogContentText>
             <DialogContentText>所需舱位：{goDisplayData.usedLot}</DialogContentText>
             <DialogContentText>
-              {goPrefix}疲劳：{goDisplayData.fatigue}
-              {bargainFatigueTotalGo > 0 ? ` (议价占${bargainFatigueTotalGo})` : ""}
+              {goPrefix}疲劳：{roundToOneDecimal(goDisplayData.fatigue)}
+              {bargainFatigueTotalGo > 0 ? ` (议价占${roundToOneDecimal(bargainFatigueTotalGo)})` : ""}
             </DialogContentText>
             <DialogContentText>{goPrefix}利润/疲劳：{goDisplayData.profitPerFatigue}</DialogContentText>
             {goDisplayData.restockCount > 0 && (
@@ -206,8 +207,8 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
                 <DialogContentText>产品利润顺位：{returnDisplayData.profitOrder}</DialogContentText>
                 <DialogContentText>所需舱位：{returnDisplayData.usedLot}</DialogContentText>
                 <DialogContentText>
-                  回程疲劳：{returnDisplayData.fatigue}
-                  {bargainFatigueTotalRt > 0 ? ` (议价占${bargainFatigueTotalRt})` : ""}
+                  回程疲劳：{roundToOneDecimal(returnDisplayData.fatigue)}
+                  {bargainFatigueTotalRt > 0 ? ` (议价占${roundToOneDecimal(bargainFatigueTotalRt)})` : ""}
                 </DialogContentText>
                 <DialogContentText>回程利润/疲劳：{returnDisplayData.profitPerFatigue}</DialogContentText>
                 {returnDisplayData.restockCount > 0 && (
@@ -218,8 +219,8 @@ export default function OneGraphRouteDialog(props: OneGraphRouteDialogProps) {
                 <DialogContentText>总利润：{totalDisplayData!.profit}</DialogContentText>
                 <DialogContentText>总进货书需求：{totalDisplayData!.restockCount}</DialogContentText>
                 <DialogContentText>
-                  总疲劳：{totalDisplayData!.fatigue}
-                  {bargainFatigueTotal > 0 ? ` (议价占${bargainFatigueTotal})` : ""}
+                  总疲劳：{roundToOneDecimal(totalDisplayData!.fatigue)}
+                  {bargainFatigueTotal > 0 ? ` (议价占${roundToOneDecimal(bargainFatigueTotal)})` : ""}
                 </DialogContentText>
                 <DialogContentText>
                   总利润/总疲劳：
