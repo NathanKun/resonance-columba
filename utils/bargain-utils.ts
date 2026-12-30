@@ -5,7 +5,7 @@
 //    city prestige level 3, 6, 10 increase 1 raise times
 //    role resonance skill bargain.bargainCount increase bargain times by it's value
 //    role resonance skill bargain.raiseCount increase raise times by it's value
-//    Wulin City has a fixed base of 5 bargain / raise attempts (prestige ignored) plus role resonance skill counts
+//    prestige-based attempt counts use the raw configured prestige (including Wulin City), while success rate uses the fixed prestige
 // 2. bargain / raise success rate
 //    base success rate: 67%
 //    each city prestige level increase 0.5% success rate
@@ -27,7 +27,6 @@
 import { CITY_BELONGS_TO, CityName } from "@/data/Cities";
 import { applyFixedCityPrestige } from "@/data/Prestige";
 import { ROLE_RESONANCE_SKILLS } from "@/data/RoleResonanceSkills";
-import { WULIN_CITY } from "@/data/Wulin";
 import { PlayerConfigPrestige, PlayerConfigRoles } from "@/interfaces/player-config";
 
 type BargainType = "bargain" | "raise";
@@ -119,7 +118,7 @@ const simulateBargainInternal = (
 
   const maxTimes = useFixedAttemptLimit
     ? Math.min(maxTriesParam, 10)
-    : Math.min(getBargainMaxTimes(skillBargainCount, skillRaiseCount, effectivePrestige, city, type), maxTriesParam, 10); // force max 10 tries, otherwise it will be too slow
+    : Math.min(getBargainMaxTimes(skillBargainCount, skillRaiseCount, prestige, city, type), maxTriesParam, 10); // force max 10 tries, otherwise it will be too slow
 
   const bargainRatePerTry = type === "bargain" ? bargainRate : raiseRate;
 
@@ -280,14 +279,13 @@ export const getBargainMaxSuccessCount = (
     return 0;
   }
 
-  const effectivePrestige = applyFixedCityPrestige(prestige);
   const maxTimes = useFixedAttemptLimit
     ? Math.min(maxTriesParam, 10)
     : Math.min(
         getBargainMaxTimes(
           bargainSummary.skillBargainCount,
           bargainSummary.skillRaiseCount,
-          effectivePrestige,
+          prestige,
           city,
           type
         ),
@@ -344,9 +342,6 @@ const getBargainMaxTimes = (
 
   // prestige level
   const masterCity = CITY_BELONGS_TO[city] ?? city;
-  if (masterCity === WULIN_CITY) {
-    return 5 + (type === "bargain" ? skillBargainCount : skillRaiseCount);
-  }
   const prestigeLevel = prestige[masterCity] ?? 0;
 
   if (type === "bargain") {

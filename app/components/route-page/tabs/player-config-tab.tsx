@@ -82,12 +82,7 @@ export default function PlayerConfigTab(props: PlayerConfigTabProps) {
       </Box>
 
       <Box className="m-4">
-        <Typography className="p-2">
-          声望等级：影响税收与单票商品购入量。附属城市声望跟随主城。
-          <span className="text-sm text-gray-500 dark:text-gray-400">
-            武林源的声望等级不影响计算效果（计算时始终按 0 级处理）。
-          </span>
-        </Typography>
+        <Typography className="p-2">声望等级：影响税收与单票商品购入量。附属城市声望跟随主城。</Typography>
         {CITY_WITH_PRESTIGE.map((city) => (
           <NumberInput
             key={"prestige-input" + city}

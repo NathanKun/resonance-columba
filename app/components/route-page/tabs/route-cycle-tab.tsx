@@ -235,7 +235,7 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           className=""
           label="单程砍价次数上限"
           min={0}
-          max={8}
+          max={7}
           step={1}
           defaultValue={5}
           type="integer"
@@ -250,7 +250,7 @@ export default function RouteCycleTab(props: RouteCycleTabProps) {
           className=""
           label="单程抬价次数上限"
           min={0}
-          max={8}
+          max={7}
           step={1}
           defaultValue={5}
           type="integer"

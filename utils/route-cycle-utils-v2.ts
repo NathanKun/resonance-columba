@@ -151,28 +151,28 @@ export const calculateRouteCycleV2 = (
       // calculate bargain expected rate & fatigue
       const bargainCountUpper =
         bargainMode === "successes"
-          ? getBargainMaxSuccessCount(effectivePrestige, bargainSummery, fromCity, "bargain", maxBargainCount)
+          ? getBargainMaxSuccessCount(prestige, bargainSummery, fromCity, "bargain", maxBargainCount)
           : maxBargainCount;
       const raiseCountUpper =
         bargainMode === "successes"
-          ? getBargainMaxSuccessCount(effectivePrestige, bargainSummery, toCity, "raise", maxRaiseCount)
+          ? getBargainMaxSuccessCount(prestige, bargainSummery, toCity, "raise", maxRaiseCount)
           : maxRaiseCount;
       const bargainResults = [...Array(bargainCountUpper + 1).keys()].map((count) =>
         bargainMode === "successes"
           ? simulateBargainUntilSuccesses(
-              effectivePrestige,
+              prestige,
               bargainSummery,
               fromCity,
               "bargain",
               count,
               maxBargainCount,
             )
-          : simulateBargain(effectivePrestige, bargainSummery, fromCity, "bargain", count),
+          : simulateBargain(prestige, bargainSummery, fromCity, "bargain", count),
       );
       const raiseResults = [...Array(raiseCountUpper + 1).keys()].map((count) =>
         bargainMode === "successes"
-          ? simulateBargainUntilSuccesses(effectivePrestige, bargainSummery, toCity, "raise", count, maxRaiseCount)
-          : simulateBargain(effectivePrestige, bargainSummery, toCity, "raise", count),
+          ? simulateBargainUntilSuccesses(prestige, bargainSummery, toCity, "raise", count, maxRaiseCount)
+          : simulateBargain(prestige, bargainSummery, toCity, "raise", count),
       );
 
       // get profit for each product
