@@ -7,8 +7,11 @@ import { calculateAccumulatedValues, calculateExchanges, groupeExchangesByCity }
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSelectedCities from "./useSelectedCities";
 
+const ROUTE_CALCULATION_DEBOUNCE_MS = 200;
+
 interface UseRouteCalculationProps {
   active: boolean;
+  autoRecalculateOnChange?: boolean;
   playerConfig: PlayerConfig;
   prices: GetPricesProducts;
 }
@@ -69,7 +72,7 @@ const hasCalculationConfigChanged = (snapshot: PlayerConfig, current: PlayerConf
 };
 
 export default function useRouteCalculation(props: UseRouteCalculationProps): UseRouteCalculationResult {
-  const { active, playerConfig, prices } = props;
+  const { active, autoRecalculateOnChange = false, playerConfig, prices } = props;
 
   /* city selects */
   const { selectedCities, setSourceCities, setTargetCities, switchSourceAndTargetCities } = useSelectedCities({
@@ -105,7 +108,12 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
       return;
     }
 
-    const shouldCalculate = manualRecalculationRef.current || !hasCalculatedOnceRef.current;
+    const configChanged =
+      calculationPricesSnapshot !== null && hasCalculationConfigChanged(calculationConfigSnapshot, playerConfig);
+    const pricesChanged = calculationPricesSnapshot !== null && prices !== calculationPricesSnapshot;
+    const shouldAutoRecalculate = autoRecalculateOnChange && (configChanged || pricesChanged);
+    const shouldCalculate =
+      manualRecalculationRef.current || !hasCalculatedOnceRef.current || shouldAutoRecalculate;
     if (!shouldCalculate) {
       // inputs changed after the last calculation: wait for user to recalculate
       return;
@@ -140,13 +148,13 @@ export default function useRouteCalculation(props: UseRouteCalculationProps): Us
           hasCalculatedOnceRef.current = true;
         }
       }
-    }, 0);
+    }, ROUTE_CALCULATION_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
       clearTimeout(timeoutId);
     };
-  }, [active, playerConfig, prices, recalculationCount]);
+  }, [active, autoRecalculateOnChange, playerConfig, prices, recalculationCount]);
 
   // filter out exchanges that are not in selected source / target cities, for displaying in detailed simulation
   const cityGroupedExchangesSelectedTargetCities: CityGroupedExchanges = useMemo(() => {
