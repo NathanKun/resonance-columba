@@ -3,7 +3,7 @@
 import usePlayerConfig from "@/hooks/usePlayerConfig";
 import useRouteCalculation from "@/hooks/useRouteCalculation";
 import RefreshIcon from "@mui/icons-material/Refresh";
-import { Alert, Box, Button, Typography } from "@mui/material";
+import { Box, Button, Typography } from "@mui/material";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import { sendGTMEvent } from "@next/third-parties/google";
@@ -67,9 +67,13 @@ export default function RoutePage() {
     cityGroupedExchangesAllTargetCities,
     cityGroupedExchangesSelectedTargetCities,
     calculationConfigSnapshot,
-    isDirty,
     recalculate,
-  } = useRouteCalculation({ active: isPlayerConfigLoaded && isRouteCalculationTab, playerConfig, prices });
+  } = useRouteCalculation({
+    active: isPlayerConfigLoaded && isRouteCalculationTab,
+    autoRecalculateOnChange: isRouteCalculationTab,
+    playerConfig,
+    prices,
+  });
 
   const showRecalculateButton = tabIndex === 0 || isRouteCalculationTab || tabIndex === 4;
 
@@ -121,8 +125,8 @@ export default function RoutePage() {
           <Box className="flex items-center gap-2 pr-2 py-1">
             <Button
               size="small"
-              variant={isRouteCalculationTab && isDirty ? "contained" : "outlined"}
-              color={isRouteCalculationTab && isDirty ? "warning" : "primary"}
+              variant="outlined"
+              color="primary"
               startIcon={<RefreshIcon />}
               disabled={!isPlayerConfigLoaded}
               onClick={onRecalculateClick}
@@ -132,12 +136,6 @@ export default function RoutePage() {
           </Box>
         )}
       </Box>
-      {isRouteCalculationTab && isDirty && (
-        <Alert severity="warning" className="my-2">
-          个性化设置或行情数据已更新，当前显示的是上一次计算的结果，请点击「重新计算」更新。
-        </Alert>
-      )}
-
       {/* 一图流 */}
       <div role="tabpanel" hidden={tabIndex !== 0}>
         <OnegraphTab

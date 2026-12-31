@@ -37,7 +37,7 @@ test("useRouteCalculation tracks stale inputs, keeps snapshots consistent and de
   );
 
   act(() => {
-    vi.advanceTimersByTime(0);
+    vi.advanceTimersByTime(200);
   });
   expect(result.current.isDirty).toBe(false);
   expect(result.current.calculationConfigSnapshot).toBe(INITIAL_PLAYER_CONFIG);
@@ -81,7 +81,7 @@ test("useRouteCalculation tracks stale inputs, keeps snapshots consistent and de
     result.current.recalculate();
   });
   act(() => {
-    vi.advanceTimersByTime(0);
+    vi.advanceTimersByTime(200);
   });
   expect(result.current.isDirty).toBe(false);
   expect(result.current.calculationConfigSnapshot.maxLot).toBe(400);
@@ -104,10 +104,85 @@ test("useRouteCalculation tracks stale inputs, keeps snapshots consistent and de
 
   rerender({ active: true, config: pendingConfig, currentPrices: nextPrices });
   act(() => {
-    vi.advanceTimersByTime(0);
+    vi.advanceTimersByTime(200);
   });
   expect(result.current.isDirty).toBe(false);
   expect(result.current.calculationConfigSnapshot.maxLot).toBe(300);
   expect(result.current.calculationConfigSnapshot.maxLot).not.toBe(INITIAL_PLAYER_CONFIG.maxLot);
   expect(warnSpy).toHaveBeenCalled();
+});
+
+test("useRouteCalculation auto refreshes changed inputs when autoRecalculateOnChange is enabled", () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { result, rerender } = renderHook(
+    ({ active, config, currentPrices, auto }) =>
+      useRouteCalculation({
+        active,
+        autoRecalculateOnChange: auto,
+        playerConfig: config,
+        prices: currentPrices,
+      }),
+    { initialProps: { active: true, config: INITIAL_PLAYER_CONFIG, currentPrices: prices, auto: false } },
+  );
+
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  expect(result.current.isDirty).toBe(false);
+  expect(result.current.calculationConfigSnapshot.maxLot).toBe(INITIAL_PLAYER_CONFIG.maxLot);
+
+  // Auto mode disabled: config changes wait for manual recalculation.
+  const config400 = { ...INITIAL_PLAYER_CONFIG, maxLot: 400 };
+  rerender({ active: true, config: config400, currentPrices: prices, auto: false });
+  act(() => {
+    vi.advanceTimersByTime(1000);
+  });
+  expect(result.current.isDirty).toBe(true);
+  expect(result.current.calculationConfigSnapshot.maxLot).toBe(INITIAL_PLAYER_CONFIG.maxLot);
+
+  // Enabling auto mode while active recalculates stale config.
+  rerender({ active: true, config: config400, currentPrices: prices, auto: true });
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  expect(result.current.isDirty).toBe(false);
+  expect(result.current.calculationConfigSnapshot.maxLot).toBe(400);
+
+  // Config changes while active recalculate after the debounce delay.
+  const config300 = { ...config400, maxLot: 300 };
+  rerender({ active: true, config: config300, currentPrices: prices, auto: true });
+  act(() => {
+    vi.advanceTimersByTime(100);
+  });
+  expect(result.current.isDirty).toBe(true);
+  expect(result.current.calculationConfigSnapshot.maxLot).toBe(400);
+  act(() => {
+    vi.advanceTimersByTime(100);
+  });
+  expect(result.current.isDirty).toBe(false);
+  expect(result.current.calculationConfigSnapshot.maxLot).toBe(300);
+
+  // Prices changes also auto recalculate in auto mode.
+  const nextPrices = { ...prices };
+  rerender({ active: true, config: config300, currentPrices: nextPrices, auto: true });
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  expect(result.current.isDirty).toBe(false);
+
+  // Inactive tab defers recalculation until the consuming tab becomes active again.
+  const config200 = { ...config300, maxLot: 200 };
+  rerender({ active: false, config: config200, currentPrices: nextPrices, auto: true });
+  act(() => {
+    vi.advanceTimersByTime(1000);
+  });
+  expect(result.current.calculationConfigSnapshot.maxLot).toBe(300);
+  expect(result.current.isDirty).toBe(true);
+
+  rerender({ active: true, config: config200, currentPrices: nextPrices, auto: true });
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  expect(result.current.isDirty).toBe(false);
+  expect(result.current.calculationConfigSnapshot.maxLot).toBe(200);
 });
