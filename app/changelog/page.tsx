@@ -1,5 +1,12 @@
 const UPDATES: { date: string; title?: string; items: string[] }[] = [
   {
+    date: "2027-01-01",
+    title: "功能更新与修复",
+    items: [
+      "环路推荐微调改为在选定环路后，复用之前已计算的全部路段候选组合（含进货次数、砍价/抬价成功次数），全局寻找综合参考利润最优组合。",
+    ],
+  },
+  {
     date: "2026-12-30",
     title: "功能更新与修复",
     items: [

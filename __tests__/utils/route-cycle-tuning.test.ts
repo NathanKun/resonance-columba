@@ -15,47 +15,49 @@ const baseItem = (id: string, overrides: Partial<TestGraphItem>): TestGraphItem 
   ...overrides,
 });
 
-test("tuneRouteCycle only changes one route's success count when it improves the overall index", () => {
-  const itemA = baseItem("A", { profit: 100, totalFatigue: 10 });
-  const itemB = baseItem("B", { profit: 100, totalFatigue: 100 });
-  const routes: TuningRoute<TestGraphItem>[] = [
-    { fromCity: "修格里城", toCity: "曼德寨", graphItem: itemA },
-    { fromCity: "曼德寨", toCity: "修格里城", graphItem: itemB },
-  ];
-
-  // Changing B's bargain success count improves overall index:
-  // before: round(200 / 110) = 2; after: round(110 / 15) = 7.
-  const betterB = baseItem("B-tuned", { bargainCount: 1, profit: 10, totalFatigue: 5 });
-  // Changing restock must be ignored by this success-count-only tuning step.
-  const restockChangedB = baseItem("B-restock", { restock: 1, bargainCount: 1, profit: 1000, totalFatigue: 1 });
-
-  const result = tuneRouteCycle(routes, {
-    修格里城: { 曼德寨: [itemA] },
-    曼德寨: { 修格里城: [itemB, betterB, restockChangedB] },
-  });
-
-  expect(result[0].graphItem).toBe(itemA);
-  expect(result[1].graphItem).toBe(betterB);
-});
-
-test("tuneRouteCycle rejects an option that changes the raise count", () => {
-  const itemA = baseItem("A", { profit: 100, totalFatigue: 10 });
-  const itemB = baseItem("B", { profit: 100, totalFatigue: 100 });
-  const raiseOnlyB = baseItem("B-raise", {
+test("tuneRouteCycle finds the globally optimal combination across all precomputed edge options", () => {
+  const itemA0 = baseItem("A0", { profit: 100, totalFatigue: 100 });
+  const itemA1 = baseItem("A1", { bargainCount: 1, profit: 200, totalFatigue: 10 });
+  const itemB0 = baseItem("B0", { profit: 100, totalFatigue: 100 });
+  const itemB1 = baseItem("B1", { raiseCount: 1, profit: 50, totalFatigue: 5 });
+  const itemB2 = baseItem("B2", {
+    restock: 1,
+    bargainCount: 1,
     raiseCount: 1,
     profit: 1000,
     totalFatigue: 1,
   });
   const routes: TuningRoute<TestGraphItem>[] = [
-    { fromCity: "修格里城", toCity: "曼德寨", graphItem: itemA },
-    { fromCity: "曼德寨", toCity: "修格里城", graphItem: itemB },
+    { fromCity: "修格里城", toCity: "曼德寨", graphItem: itemA0 },
+    { fromCity: "曼德寨", toCity: "修格里城", graphItem: itemB0 },
   ];
 
   const result = tuneRouteCycle(routes, {
-    修格里城: { 曼德寨: [itemA] },
-    曼德寨: { 修格里城: [itemB, raiseOnlyB] },
+    修格里城: { 曼德寨: [itemA0, itemA1] },
+    曼德寨: { 修格里城: [itemB0, itemB1, itemB2] },
   });
 
-  expect(result[0].graphItem).toBe(itemA);
-  expect(result[1].graphItem).toBe(itemB);
+  // A1 + B2: profit 1200, cost 10 + (1 + 33 * 1) = 44 -> index 27.27,
+  // better than the combination changing only one edge.
+  expect(result[0].graphItem).toBe(itemA1);
+  expect(result[1].graphItem).toBe(itemB2);
+});
+
+test("tuneRouteCycle keeps the current selection when no precomputed combination improves it", () => {
+  const itemA0 = baseItem("A0", { profit: 100, totalFatigue: 10 });
+  const itemA1 = baseItem("A1", { bargainCount: 1, profit: 50, totalFatigue: 10 });
+  const itemB0 = baseItem("B0", { profit: 100, totalFatigue: 10 });
+  const itemB1 = baseItem("B1", { raiseCount: 1, restock: 1, profit: 80, totalFatigue: 5 });
+  const routes: TuningRoute<TestGraphItem>[] = [
+    { fromCity: "修格里城", toCity: "曼德寨", graphItem: itemA0 },
+    { fromCity: "曼德寨", toCity: "修格里城", graphItem: itemB0 },
+  ];
+
+  const result = tuneRouteCycle(routes, {
+    修格里城: { 曼德寨: [itemA0, itemA1] },
+    曼德寨: { 修格里城: [itemB0, itemB1] },
+  });
+
+  expect(result[0].graphItem).toBe(itemA0);
+  expect(result[1].graphItem).toBe(itemB0);
 });

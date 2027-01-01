@@ -1,5 +1,5 @@
 import { CityName } from "@/data/Cities";
-import { calculateGeneralProfitIndex } from "@/utils/route-page-utils";
+import { GENERAL_PROFIT_INDEX_RESTOCK_FATIGUE_CONSTANT } from "@/utils/route-page-utils";
 
 export interface TuningGraphItem {
   restock: number;
@@ -16,9 +16,14 @@ export interface TuningRoute<GraphItemType extends TuningGraphItem> {
 }
 
 /**
- * Fine-tune the chosen route cycle: in each step change only one route's
- * bargain success count (keeping restock and raise count fixed) and
- * accept it when the overall general profit index improves.
+ * Optimize the chosen route cycle by reusing all previously computed
+ * per-edge options (restock / bargain count / raise count combinations) and
+ * finding the combination with the highest overall general profit index.
+ *
+ * The objective is a ratio sum(profit) / sum(fatigue + 33 * restock). Instead
+ * of materializing every Cartesian combination, Dinkelbach's fractional
+ * programming scans each edge's precomputed options per iteration and finds
+ * the exact optimum.
  */
 export const tuneRouteCycle = <GraphItemType extends TuningGraphItem>(
   routes: TuningRoute<GraphItemType>[],
@@ -28,50 +33,52 @@ export const tuneRouteCycle = <GraphItemType extends TuningGraphItem>(
     return routes;
   }
 
-  const tunedRoutes = routes.map((route) => ({ ...route }));
-  let totalProfit = tunedRoutes.reduce((sum, route) => sum + route.graphItem.profit, 0);
-  let totalFatigue = tunedRoutes.reduce((sum, route) => sum + route.graphItem.totalFatigue, 0);
-  const totalRestock = tunedRoutes.reduce((sum, route) => sum + route.graphItem.restock, 0);
-  let currentIndex = calculateGeneralProfitIndex(totalProfit, totalFatigue, totalRestock);
+  const getCost = (item: TuningGraphItem) =>
+    item.totalFatigue + item.restock * GENERAL_PROFIT_INDEX_RESTOCK_FATIGUE_CONSTANT;
+  const getRatio = (profit: number, cost: number) => {
+    if (cost > 0) {
+      return profit / cost;
+    }
+    return profit > 0 ? Number.MAX_SAFE_INTEGER : 0;
+  };
+  const getOptions = (route: TuningRoute<GraphItemType>): GraphItemType[] => {
+    const options = edgeOptions[route.fromCity]?.[route.toCity];
+    return options && options.length > 0 ? options : [route.graphItem];
+  };
 
-  let improved = true;
-  while (improved) {
-    improved = false;
-    let bestCandidate: { routeIndex: number; graphItem: GraphItemType; index: number } | null = null;
+  let selectedRoutes = routes.map((route) => ({ ...route }));
+  const initialProfit = selectedRoutes.reduce((sum, route) => sum + route.graphItem.profit, 0);
+  const initialCost = selectedRoutes.reduce((sum, route) => sum + getCost(route.graphItem), 0);
+  let currentRatio = getRatio(initialProfit, initialCost);
 
-    for (let routeIndex = 0; routeIndex < tunedRoutes.length; routeIndex++) {
-      const route = tunedRoutes[routeIndex];
-      const current = route.graphItem;
-      const options = edgeOptions[route.fromCity]?.[route.toCity] ?? [];
-
-      for (const next of options) {
-        if (
-          next.restock !== current.restock ||
-          next.raiseCount !== current.raiseCount ||
-          next.bargainCount === current.bargainCount
-        ) {
-          continue;
-        }
-
-        const nextProfit = totalProfit - current.profit + next.profit;
-        const nextFatigue = totalFatigue - current.totalFatigue + next.totalFatigue;
-        const nextIndex = calculateGeneralProfitIndex(nextProfit, nextFatigue, totalRestock);
-        if (nextIndex > currentIndex && (!bestCandidate || nextIndex > bestCandidate.index)) {
-          bestCandidate = { routeIndex, graphItem: next, index: nextIndex };
+  // Dinkelbach iteration: for the current ratio λ, pick per edge the option
+  // maximizing profit - λ * cost, then update λ to the selected set's ratio.
+  // This reaches the exact global optimum over all option combinations.
+  for (let iteration = 0; iteration < 1000; iteration++) {
+    const nextRoutes = selectedRoutes.map((route) => {
+      const options = getOptions(route);
+      let bestOption = options[0];
+      let bestExcess = -Infinity;
+      for (const option of options) {
+        const excess = option.profit - currentRatio * getCost(option);
+        if (excess > bestExcess) {
+          bestExcess = excess;
+          bestOption = option;
         }
       }
-    }
+      return { ...route, graphItem: bestOption };
+    });
 
-    if (bestCandidate) {
-      const route = tunedRoutes[bestCandidate.routeIndex];
-      const oldItem = route.graphItem;
-      totalProfit = totalProfit - oldItem.profit + bestCandidate.graphItem.profit;
-      totalFatigue = totalFatigue - oldItem.totalFatigue + bestCandidate.graphItem.totalFatigue;
-      tunedRoutes[bestCandidate.routeIndex] = { ...route, graphItem: bestCandidate.graphItem };
-      currentIndex = bestCandidate.index;
-      improved = true;
+    const nextProfit = nextRoutes.reduce((sum, route) => sum + route.graphItem.profit, 0);
+    const nextCost = nextRoutes.reduce((sum, route) => sum + getCost(route.graphItem), 0);
+    const nextRatio = getRatio(nextProfit, nextCost);
+
+    if (nextRatio <= currentRatio + 1e-12) {
+      break;
     }
+    selectedRoutes = nextRoutes;
+    currentRatio = nextRatio;
   }
 
-  return tunedRoutes;
+  return selectedRoutes;
 };
